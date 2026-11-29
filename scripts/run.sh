@@ -1,11 +1,13 @@
 #!/bin/sh
 # Starts ArmadaLive with whichever Python has PySide6 right now: the system's, else the private copy in the app folder.
 # A system update can drop PySide6 from the image (or bring it back); a fixed interpreter then fails on every start.
+# Supports AYN Thor (with Plasma bottom session) and Retroid Pocket Duo (direct Wayland, no Plasma).
 # The bottom screen is normally a Plasma session (socket armada-plasma-bottom). When that session cannot start, the bottom
 # gamescope under it still runs and shows a client fullscreen: use its X11 side (DISPLAY from armada-bottom-env). Its Wayland
 # socket shows the window too, but passes no touch to it; X11 does, and has no window frames.
 run="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 windowed=""
+
 # At boot this unit starts before the session it needs, in Game mode (the bottom session) as well as on the desktop (its display). Look until one is there
 # (ARMADALIVE_WAIT seconds, 60 by default) and fail after that, so the unit tries again: a quiet exit counts as success for systemd, which never retried (0.4.6 to 0.5.1).
 # The marker file means Game mode's bottom session has been started but is not up yet: the desktop is not looked for then.
@@ -20,7 +22,7 @@ while :; do
         [ -n "$display" ] && export QT_QPA_PLATFORM=xcb DISPLAY="$display"
         break
     elif [ ! -r "$run/armada-bottom-env" ] && [ ! -e "$run/armada-bottom-screen-active" ]; then
-        # Desktop mode: there is no bottom session, only the one Plasma session of the desktop. Show a normal window in it
+        # Desktop mode (Duo or Thor desktop): there is no bottom session, only the one Plasma session of the desktop. Show a normal window in it
         for sock in "$run"/wayland-[0-9]*; do
             [ -S "$sock" ] && { export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY="${sock##*/}"; windowed=--windowed; break; }
         done
