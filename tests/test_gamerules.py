@@ -6,6 +6,7 @@ from tests.common import app
 from tests.test_runtime import runtime_object, wait_for
 from PySide6.QtCore import QObject, QTimer, Signal
 from armadalive import gamerules, gamescope, system
+from armadalive.nowplaying import LegacyIdentities
 
 GAME = dict(kind="game", key="snes/Super Game (EU)", system="snes", playing=True)
 
@@ -15,6 +16,7 @@ class FakeNow(QObject):
 
     def __init__(self):
         super().__init__()
+        self.identities = LegacyIdentities(self)
         self.state = dict(GAME)
 
 

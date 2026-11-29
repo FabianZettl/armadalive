@@ -22,17 +22,24 @@ class Read(unittest.TestCase):
         self.assertEqual((nothing["name"], nothing["desc"], nothing["shots"]), ("", "", []))
 
     def test_custom_system_name_preserves_game_key_and_metadata(self):
-        system, path = "msx+custom", "/roms/msx+custom/Space Manbow.rom"
+        system = "msx+custom"
         with tempfile.TemporaryDirectory() as directory:
+            roms = directory + "/roms"
+            path = f"{roms}/{system}/Space Manbow.rom"
             touch(f"{directory}/{system}/gamelist.xml", """<gameList><game>
                 <path>./Space Manbow.rom</path><name>Space Manbow</name><desc>Custom system details.</desc>
                 </game></gameList>""")
-            with mock.patch.object(nowplaying, "GAMELISTS", directory):
+            with (mock.patch.object(nowplaying, "GAMELISTS", directory),
+                  mock.patch.object(nowplaying, "_rom_dir", return_value=roms)):
                 state = nowplaying.describe(dict(event="game-start", system=system, path=path))
                 info = gameinfo.read(system, path)
+                self.assertEqual(nowplaying._rom_path(path, roms), (system, "Space Manbow.rom"))
+                self.assertEqual(nowplaying.legacy_key_parts("msx+custom/Space Manbow"),
+                                 (system, "Space Manbow"))
         with self.subTest("foreground game"):
             self.assertEqual((state["key"], state["playing"], state["title"]),
-                             ("msx+custom/Space Manbow", True, "Space Manbow"))
+                             ("esde:msx+custom/Space Manbow.rom", True, "Space Manbow"))
+            self.assertIsNone(nowplaying.legacy_key_parts(state["key"]))
         with self.subTest("game details"):
             self.assertEqual((info["name"], info["desc"]), ("Space Manbow", "Custom system details."))
 
