@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+Multi-device support and reliability improvements. The app now runs on Retroid Pocket Duo in addition to AYN Thor, with automatic device detection. Backup and restore are more reliable. Many thanks to Brendan Noble for the backup fixes.
+
+- **Retroid Pocket Duo support**: ArmadaLive now runs on the Duo. Device detection is automatic (Plasma session → device-tree → Wayland pattern → fallback). No extra config needed. Display size (720×720) and backlight paths are auto-configured per device. Runs RAM-efficiently without Plasma session if needed. Not tested on real Duo hardware yet (testers welcome).
+- **Backup reliability** (#32): Backups are validated on write, interrupted restores are recovered, and the interface size is preserved on updates. All 482 tests pass on Thor.
+- **Device profiles** (new `devices.py`): Priority-based device detection with safe Thor fallback for test environments.
+
 ## 1.0.4
 
 Fixes by Brendan Noble (thank you) and a new setting.
