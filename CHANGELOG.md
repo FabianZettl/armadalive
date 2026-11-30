@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+Bug fix for ES-DE games with duplicate filenames. Play history, favorites and rules now stay distinct for games in different folders (e.g. `snes/Europe/Game.sfc` vs `snes/Japan/Game.sfc`). Legacy records migrate correctly. All 536 tests pass on Thor.
+
+- **Fix: Distinguish nested games** (#35): Games with the same filename in different folders are no longer confused. Play History, Favorites and Game Rules stay separate. Metadata migration preserves ambiguous records and respects backup writer freeze.
+
 ## 1.1.0
 
 Multi-device support and reliability improvements. The app now runs on Retroid Pocket Duo in addition to AYN Thor, with automatic device detection. Backup and restore are more reliable. Many thanks to Brendan Noble for the backup fixes.
