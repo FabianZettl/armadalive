@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- **New theme: GTA VI** (Games group): sunset purple and pink, colours only.
+- **Safer updates** (#20, thanks Brendan Noble): `install.sh` prepares the new version next to the old one and restores the old one when the update fails.
+- **Fix: Flatpak apps not starting from the Apps tab** (#33): Apps now get the X display (`DISPLAY`) of the bottom screen's session. Apps that need XWayland, such as many Electron Flatpaks, quit at once without it.
+
 ## 1.1.1
 
 Bug fix for ES-DE games with duplicate filenames. Play history, favorites and rules now stay distinct for games in different folders (e.g. `snes/Europe/Game.sfc` vs `snes/Japan/Game.sfc`). Legacy records migrate correctly. All 536 tests pass on Thor.
