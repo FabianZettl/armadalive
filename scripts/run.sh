@@ -38,12 +38,18 @@ for py in ${ARMADALIVE_PYTHON:-/usr/bin/python3 "$HOME/.local/share/armadalive/v
     "$py" -c "$need" 2>/dev/null || continue
     if [ "${QT_QPA_PLATFORM:-}" = xcb ] && [ -z "$windowed" ]; then
         # On the X11 side of the bottom gamescope only until the Plasma session is up: an X11 window is invisible to Plasma's KWin (no AYN tap, no keyboard).
-        # When its socket shows up the app is ended with a failure, so the unit starts it again, and this time as a Plasma client.
         "$py" -m armadalive $windowed &
         app=$!
         ( while kill -0 "$app" 2>/dev/null; do [ -S "$run/armada-plasma-bottom" ] && { kill -TERM "$app"; break; }; sleep "${ARMADALIVE_WATCH:-2}"; done ) &
         wait "$app"
-        exit $?
+        status=$?
+        if [ "$status" -eq 143 ] && [ -S "$run/armada-plasma-bottom" ]; then
+            # Keep the same service start job even if the fallback had not reported ready.
+            export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=armada-plasma-bottom
+            unset DISPLAY
+            exec "$py" -m armadalive
+        fi
+        exit "$status"
     fi
     exec "$py" -m armadalive $windowed
 done

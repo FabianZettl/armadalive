@@ -1,4 +1,4 @@
-import json, os, signal, sys
+import json, os, signal, socket, sys
 from PySide6.QtCore import QObject, QPoint, QTimer, QUrl, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -47,6 +47,18 @@ from .emulator_control import EmulatorControl
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def _notify_ready(app, address):
+    if address.startswith("@"):
+        address = "\0" + address[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notification:
+            notification.setblocking(False)
+            notification.sendto(b"READY=1", address)
+    except OSError as error:
+        print(f"ArmadaLive: could not send startup notification: {error}", file=sys.stderr)
+        app.exit(1)
+
+
 def install_signal_handlers(app, ayn):
     def request_exit(signum, _frame):
         # A nonzero exit lets the launcher retry when the Plasma session appears.
@@ -62,6 +74,7 @@ def install_signal_handlers(app, ayn):
 
 
 def main():
+    notify_address = os.environ.pop("NOTIFY_SOCKET", None)
     recover_restore(startup=True)  # Finish recovery before any backend reads or writes configuration.
     scale_from_settings = "QT_SCALE_FACTOR" not in os.environ
     if scale_from_settings:
@@ -103,9 +116,10 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     install_signal_handlers(app, backends["ayn"])
     engine.load(QUrl.fromLocalFile(HERE + "/qml/Main.qml"))
-    if not engine.rootObjects():
+    roots = engine.rootObjects()
+    if not roots or not isinstance(roots[0], QQuickWindow):
         return 1
-    window = engine.rootObjects()[0]
+    window = roots[0]
     presentation = (monitor, gamescope, backends["admin"], backends["controls"], backends["health"], backends["media"])
 
     def update_presentation():
@@ -169,6 +183,9 @@ def main():
             QTimer.singleShot(int(sys.argv[sys.argv.index("--close-demo") + 1]), lambda: backends["pad"].feed("demo", press))
         delay = int(sys.argv[sys.argv.index("--delay") + 1]) if "--delay" in sys.argv else 3000
         QTimer.singleShot(delay, lambda: (print("dimmed:", window.property("dimmed")), QQuickWindow.grabWindow(window).save(out), app.quit()))
+    elif notify_address:
+        # Confirm startup from inside the event loop.
+        QTimer.singleShot(0, lambda: _notify_ready(app, notify_address))
     try:
         return app.exec()
     finally:
