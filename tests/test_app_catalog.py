@@ -688,7 +688,12 @@ class EntryPoint(unittest.TestCase):
             self.assertEqual(entry.main(), 1)
             constructors['recover_restore'].assert_called_once_with(startup=True)
             coordinator = constructors['SteamShortcuts'].return_value
-            constructors['SteamShortcuts'].assert_called_once_with(constructors['NowPlaying'].return_value)
+            now = constructors['NowPlaying'].return_value
+            rules = constructors['GameRules'].return_value
+            constructors['SteamShortcuts'].assert_called_once_with(now, prepare_esde_launch=rules.prepare_esde_launch)
+            now.changed.connect.assert_any_call(coordinator.resume_esde_launch)
+            now.identities.changed.connect.assert_any_call(coordinator.resume_esde_launch)
+            rules.changed.connect.assert_any_call(coordinator.resume_esde_launch)
             constructors['Apps'].assert_called_once_with(constructors['History'].return_value, coordinator)
             catalog = constructors['Apps'].return_value
             backup = constructors['Backup'].return_value
