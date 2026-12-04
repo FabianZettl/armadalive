@@ -117,7 +117,8 @@ QtObject {
         splatoon:     { shape: "soft", pattern: "diag", motion: "bouncy", font: "round", icons: "bold", border: 3 },
         kirby:        { shape: "pill", pattern: "dots", motion: "bouncy", font: "round", icons: "bold" },
         skyrim:       { shape: "soft", motion: "gentle", font: "fantasy", icons: "thin" },
-        stardew:      { shape: "square", pattern: "checker", motion: "steps", font: "hand", icons: "bold", border: 2 }
+        stardew:      { shape: "square", pattern: "checker", motion: "steps", font: "hand", icons: "bold", border: 2 },
+        gta6:         { shape: "pill", pattern: "diag", motion: "smooth", font: "tech", icons: "duo" }
     })
 
     // palettes: stock and Thor Blue follow the colours measured from the stock dual-screen app's screenshot; the console themes
@@ -177,7 +178,8 @@ QtObject {
         splatoon:   { name: "Splatoon", group: "games", bg: "#0b0b14", card: "#171726", circle: "#242439", border: "#33334f", text: "#f3f3fb", muted: "#9c9cc0", accent: "#c6f000" },
         kirby:      { name: "Kirby", group: "games", bg: "#fdeef4", card: "#ffffff", circle: "#f6dbe6", border: "#ebc3d4", text: "#43212f", muted: "#8f6475", accent: "#d6457f" },
         skyrim:     { name: "Skyrim", group: "games", bg: "#0e1114", card: "#181d22", circle: "#252c33", border: "#333c45", text: "#e8edf1", muted: "#8d99a4", accent: "#c3d0da" },
-        stardew:    { name: "Stardew Valley", group: "games", bg: "#f2ead2", card: "#fff9e8", circle: "#e4d9b7", border: "#cfc29a", text: "#3b3322", muted: "#7f7556", accent: "#4e8826" }
+        stardew:    { name: "Stardew Valley", group: "games", bg: "#f2ead2", card: "#fff9e8", circle: "#e4d9b7", border: "#cfc29a", text: "#3b3322", muted: "#7f7556", accent: "#4e8826" },
+        gta6:       { name: "GTA VI", group: "games", bg: "#170a2b", card: "#271243", circle: "#3b1c5c", border: "#53287a", text: "#fff1f7", muted: "#c7a0cc", accent: "#ff5c9d" }
     })
 
     // the picker lists the themes under these headings, in this order (Preferences.qml); a theme without a group goes under the first
