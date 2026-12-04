@@ -98,6 +98,27 @@ RANDOM = "random:game"                           # a tile that starts a random g
 PREVIEW = 4                                      # covers shown on a folder tile
 
 
+def child_env(proc="/proc"):
+    """The environment for a program started on this screen: without our own Qt settings, with the X display of its Plasma session.
+    The service has no DISPLAY, and programs that need XWayland (many Electron Flatpaks) quit at once without it."""
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "QT_QUICK_CONTROLS_STYLE")}
+    if env.get("DISPLAY"):
+        return env
+    for pid in os.listdir(proc):
+        try:
+            with open(os.path.join(proc, pid, "comm"), "rb") as comm:
+                if comm.read().strip() != b"plasmashell":
+                    continue
+            with open(os.path.join(proc, pid, "environ"), "rb") as environ:
+                values = dict(os.fsdecode(item).split("=", 1) for item in environ.read().split(b"\0") if b"=" in item)
+        except OSError:
+            continue
+        if values.get("WAYLAND_DISPLAY") == env.get("WAYLAND_DISPLAY"):    # the shell of our screen, not of the other one
+            env.update({k: values[k] for k in ("DISPLAY", "XAUTHORITY") if values.get(k)})
+            break
+    return env
+
+
 def _scan_catalog():
     """Build the catalog and its display indexes without accessing the owner object."""
     desktop, icons = _catalog(), _icon_index()
@@ -582,7 +603,5 @@ class Apps(QObject):
             return
         if app_id not in self._apps:  # only ids from the catalog ever reach gtk-launch
             return
-        # run as a plain app on the bottom Plasma session; our own Qt settings must not leak into it
-        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "QT_QUICK_CONTROLS_STYLE")}
-        subprocess.Popen(["gtk-launch", app_id], env=env, start_new_session=True,
+        subprocess.Popen(["gtk-launch", app_id], env=child_env(), start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

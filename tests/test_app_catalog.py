@@ -16,6 +16,20 @@ from tests.common import delete_qobject, wait_for
 from armadalive import apps, backup, persistence, steamshortcuts
 
 
+class ChildEnvironment(unittest.TestCase):
+    def test_takes_the_x_display_from_the_shell_of_the_same_screen(self):
+        with TemporaryDirectory() as tmp:
+            for pid, screen, display in (("1", "wayland-0", ":1"), ("2", "bottom", ":3")):
+                entry = Path(tmp) / pid
+                entry.mkdir()
+                (entry / "comm").write_text("plasmashell\n")
+                (entry / "environ").write_bytes(f"WAYLAND_DISPLAY={screen}\0DISPLAY={display}\0XAUTHORITY=\0".encode())
+            with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "bottom", "PYTHONPATH": "x"}, clear=True):
+                self.assertEqual(apps.child_env(tmp), {"WAYLAND_DISPLAY": "bottom", "DISPLAY": ":3"})
+            with mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "bottom", "DISPLAY": ":0"}, clear=True):
+                self.assertEqual(apps.child_env(tmp)["DISPLAY"], ":0")
+
+
 class DesktopOverrides(unittest.TestCase):
     def test_hidden_and_no_display_overrides_mask_the_system_entry(self):
         with TemporaryDirectory() as tmp:

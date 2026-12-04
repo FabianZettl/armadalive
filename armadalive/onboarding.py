@@ -3,6 +3,7 @@ import os, subprocess
 from PySide6.QtCore import Property, QObject, Slot
 
 from . import esdelib
+from .apps import child_env
 
 
 class Onboarding(QObject):
@@ -12,7 +13,6 @@ class Onboarding(QObject):
 
     @Slot()
     def openEsde(self):
-        """Starts ES-DE here (the bottom screen) so its settings can be changed with touch; our own Qt settings must not leak into it."""
+        """Starts ES-DE here (the bottom screen) so its settings can be changed with touch."""
         if os.path.exists(esdelib.APPIMAGE):
-            env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "QT_QUICK_CONTROLS_STYLE")}
-            subprocess.Popen([esdelib.APPIMAGE], env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen([esdelib.APPIMAGE], env=child_env(), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
