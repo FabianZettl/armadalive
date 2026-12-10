@@ -114,8 +114,9 @@ the app can do it for you, and a note on what you lose if you skip it:
    `/etc/armadalive/armadalive-helper` and a sudoers rule that lets *your user* run that one program without a password. The helper
    accepts only a short list of actions and checks every value. Read it; it is short. Undo with
    `sudo ~/.local/share/armadalive/scripts/install-helper.sh --remove`.
-2. **AYN button opens ArmadaLive**: adds a copy of InputPlumber's AYN capability map under `/etc/inputplumber` and restarts
-   InputPlumber, so the controllers reconnect for a moment. The override lives in `/etc`, so after an OS rollback run it again. Undo with
+2. **AYN button opens ArmadaLive**: adds a copy of the device's InputPlumber capability map under `/etc/inputplumber` and restarts
+   InputPlumber, so the controllers reconnect for a moment. On an AYANEO Pocket DS, which has no AYN button, the key with the
+   share-like icon takes its place and no longer reaches Steam as the L5 back button. The override lives in `/etc`, so after an OS rollback run it again. Undo with
    `sudo ~/.local/share/armadalive/scripts/ayn-button.sh --remove`.
 3. **ES-DE**: in ES-DE press START, open *Other Settings* and turn on **Custom Event Scripts** and **Browsing Custom Event
    Scripts**, and scrape media. `install.sh` has already put its hooks in `~/ES-DE/scripts`. Without this, ArmadaLive still sees running
@@ -142,7 +143,7 @@ Then a theme and the first eight tiles of the System page. Everything can be ski
 | Tap the *Hz MODE* pill | switch the screen between 60 and 120 Hz (and the frame limit with it) |
 | Hold a tile on *System* | move tiles: tap a second tile to swap, *Done* to finish, *Reset* for the standard order |
 | Press and hold an app tile | choose another app, game or folder for that slot |
-| AYN button | tap: bring ArmadaLive to the front, or send it away if it is in front; hold: screen off |
+| AYN button (Pocket DS: the share-icon key) | tap: bring ArmadaLive to the front, or send it away if it is in front; hold: screen off |
 | Hold Start + Select for 2 s | close the program in front (emulator, ES-DE, Steam game; not Steam itself), with a countdown |
 | Leave it alone for 10 s | the screen dims a little; a touch brightens it (can be switched off in Settings) |
 
