@@ -51,7 +51,7 @@ Item {
             readonly property bool down: keyboard.pressed.indexOf(modelData.id) >= 0
             readonly property bool lit: down || mod > 0 || modelData.accent
             readonly property bool special: modelData.action !== "text"
-            readonly property color ink: lit ? Theme.onAccent : Theme.text
+            readonly property color ink: lit ? Theme.accentText : Theme.text
             // Caps Lock changes letters only, Shift for one key the characters too
             readonly property string caption: {
                 const shift = keyboard.mods.shift
@@ -126,7 +126,7 @@ Item {
                     onNowChanged: if (key.bubble || !preview.visible) shown = now
                     Component.onCompleted: shown = now
                     anchors.centerIn: parent
-                    color: Theme.onAccent
+                    color: Theme.accentText
                     font.pixelSize: parent.height * 0.66
                     font.weight: Font.Medium
                     text: shown
@@ -165,7 +165,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 8
-                color: word.down ? Theme.onAccent : Theme.text
+                color: word.down ? Theme.accentText : Theme.text
                 font.pixelSize: Math.min(19, parent.height * 0.5)
                 font.weight: Font.Medium
                 text: word.modelData.label
@@ -264,7 +264,7 @@ Item {
                     color: picked ? Theme.accent : "transparent"
                     Text {
                         anchors.centerIn: parent
-                        color: parent.picked ? Theme.onAccent : Theme.text
+                        color: parent.picked ? Theme.accentText : Theme.text
                         font.pixelSize: Math.min(28, parent.height * 0.65)
                         font.weight: Font.Medium
                         text: parent.modelData

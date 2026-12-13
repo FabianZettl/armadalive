@@ -32,7 +32,7 @@ Item {
         radius: height / 2
         Text {
             anchors.centerIn: parent
-            color: kp.pressed ? Theme.onAccent : Theme.text
+            color: kp.pressed ? Theme.accentText : Theme.text
             font.pixelSize: 18
             font.weight: Font.Medium
             text: key.label
@@ -80,7 +80,7 @@ Item {
                 border.width: 1
                 Text {
                     anchors.centerIn: parent
-                    color: modelData.id === "glide" && trackpad.trackball ? Theme.onAccent : Theme.text
+                    color: modelData.id === "glide" && trackpad.trackball ? Theme.accentText : Theme.text
                     font.pixelSize: 12
                     font.weight: Font.Medium
                     text: modelData.label

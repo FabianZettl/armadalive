@@ -32,13 +32,13 @@ Rectangle {
     opacity: enabled ? 1 : 0.4
     color: primary ? Theme.accent : Theme.circle
     border.width: activeFocus ? 2 : 0
-    border.color: primary ? Theme.onAccent : Theme.accent
+    border.color: primary ? Theme.accentText : Theme.accent
     scale: area.pressed || pressedKey ? 0.96 : 1
     Behavior on scale { NumberAnimation { duration: Theme.dur(90); easing.type: Theme.ease } }
     Text {
         id: text
         anchors.centerIn: parent
-        color: b.primary ? Theme.onAccent : Theme.text
+        color: b.primary ? Theme.accentText : Theme.text
         font.pixelSize: 15
         text: b.label
     }

@@ -519,7 +519,7 @@ Window {
             width: parent.width - 24 * win.u
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: toast.bad ? "#ffffff" : Theme.onAccent
+            color: toast.bad ? "#ffffff" : Theme.accentText
             font.pixelSize: 16 * win.u
             text: toast.text
         }
@@ -550,7 +550,7 @@ Window {
             width: parent.width - 24 * win.u
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: Theme.onAccent
+            color: Theme.accentText
             font.pixelSize: 16 * win.u
             text: {
                 const base = ({ check: Tr.t("Checking saves…"), sync: Tr.t("Syncing saves"), start: Tr.t("Starting"), upload: Tr.t("Uploading saves…") })[ludoBar.phase] || ""
