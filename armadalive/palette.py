@@ -1,8 +1,13 @@
-"""Picks an accent colour from a picture, so the theme "Follow game" can take the colours of what the top screen shows."""
+"""Accent colours from outside the theme: picked from a picture, so the theme "Follow game" can take the colours of what the top
+screen shows, and read from Steam's own interface, so the accent can follow Steam and the Decky CSS Loader theme in use."""
+import re, weakref
 from collections import OrderedDict
 
-from PySide6.QtCore import QObject, Property, QRunnable, QSize, QThreadPool, QUrl, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Property, QRunnable, QSize, QThreadPool, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QImage, QImageReader
+from shiboken6 import isValid
+
+from . import steamui
 
 
 def accent_of(image):
@@ -102,3 +107,99 @@ class Palette(QObject):
             self._publish(color)
         else:
             self._update()
+
+
+# Steam's accent is the CSS variable --gpColor-Blue (CSS Loader themes override it); Steam's own value when nothing sets it.
+STEAM_BLUE = "1a9fff"
+# Read-only: a hidden element takes the variable as its colour and Steam's browser turns whatever the theme wrote (hsla, rgb,
+# a name) into rgb(...). Nothing on Steam's page is changed; the element is removed at once.
+STEAM_ACCENT_JS = """(() => {
+  const el = document.createElement("div");
+  el.style.cssText = "display:none;color:var(--gpColor-Blue, #%s)";
+  (document.body || document.documentElement).appendChild(el);
+  const color = getComputedStyle(el).color;
+  el.remove();
+  return color;
+})()""" % STEAM_BLUE
+_RGB = re.compile(r"^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*[\d.]+%?\s*)?\)$")
+
+
+def css_rgb(text):
+    """rgb(r, g, b) or rgba(...) as Chromium writes a computed colour -> RRGGBB, or "" for anything else (the alpha is ignored)."""
+    m = _RGB.match(text.strip()) if isinstance(text, str) else None
+    if not m:
+        return ""
+    values = [float(v) for v in m.groups()]
+    if any(v > 255 for v in values):
+        return ""
+    return "".join("%02x" % round(v) for v in values)
+
+
+def steam_accent_target(pages):
+    """The page whose styles a CSS Loader theme changes: Big Picture, else the Quick Access menu, else SharedJSContext (no theme
+    there, but Steam's own accent)."""
+    def find(match):
+        for page in pages:
+            if isinstance(page, dict) and page.get("type") == "page" and match(str(page.get("title", ""))):
+                url = page.get("webSocketDebuggerUrl")
+                if isinstance(url, str) and url:
+                    return url
+        return None
+    return (steamui._target(pages) or find(lambda title: title.startswith("QuickAccess"))
+            or steamui._target(pages, shared=True))
+
+
+class SteamAccent(QObject):
+    """Steam's accent colour (and so the CSS Loader theme's), for the setting "Accent from Steam".
+
+    ArmadaLive runs for the whole session, so Steam may start after it, restart, or get another theme meanwhile. While active it
+    reads the colour at once, then again every REFRESH_MS, and every RETRY_MS while Steam does not answer. Each read is one
+    request for the page list and one short evaluate on Steam's debugging port. Until Steam has answered once the colour is
+    Steam's own blue; after that a missing answer (Steam restarting) keeps the last colour."""
+    changed = Signal()
+    REFRESH_MS = 30000
+    RETRY_MS = 5000
+
+    def __init__(self):
+        super().__init__()
+        self._color = ""
+        self._active = self._busy = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.refresh)
+
+    @Property(str, notify=changed)
+    def color(self):
+        return self._color or STEAM_BLUE
+
+    @Slot(bool)
+    def setActive(self, on):
+        """On while the setting is on and the window is shown; turning it on reads at once (coming back to the app refreshes)."""
+        self._active = bool(on)
+        if self._active:
+            self.refresh()
+        else:
+            self._timer.stop()
+
+    @Slot()
+    def refresh(self):
+        if not self._active or self._busy:
+            return
+        self._busy = True
+        self._timer.stop()
+        owner = weakref.ref(self)
+
+        def done(value):
+            if (accent := owner()) is not None and isValid(accent):
+                accent._finish(value)
+
+        steamui.eval_js(STEAM_ACCENT_JS, done, timeout=3000, target=steam_accent_target)
+
+    def _finish(self, value):
+        self._busy = False
+        color = css_rgb(value)
+        if color and color != self._color:
+            self._color = color
+            self.changed.emit()
+        if self._active:
+            self._timer.start(self.REFRESH_MS if color else self.RETRY_MS)

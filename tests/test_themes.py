@@ -70,7 +70,7 @@ class Styles(unittest.TestCase):
 
 
 def theme_colours(*cases):
-    """Theme.apply(name, accent) for each "name,accent" case in a QML process of its own (Theme.qml is a singleton and needs a
+    """Theme.apply(name, accent[, outside]) for each "name,accent[,0|1]" case in a QML process of its own (Theme.qml is a singleton and needs a
     graphical application); the accent, the text on it and the background after the colours have faded."""
     import subprocess, sys
     probe = r'''
@@ -115,3 +115,12 @@ class AccentText(unittest.TestCase):
         self.assertEqual(steamos, ["#1a9fff", "#0b0f14", "#0b0f14"])
         self.assertEqual(macos[:2], ["#0a6cdb", "#ffffff"])                # light themes: white on a dark accent
         self.assertEqual(light_accent[:2], ["#fabd2f", "#101828"])         # and dark text on a light one
+
+    def test_an_accent_from_steam_gets_text_by_its_brightness(self):
+        own_dark, steam_light, steam_dark, light_theme, follow = theme_colours(
+            "stock,3b1c5c", "stock,99f8ff,1", "stock,3b1c5c,1", "macos,99f8ff,1", "follow,3b1c5c,1")
+        self.assertEqual(own_dark[1], "#000000")                  # a dark swatch of one's own keeps the old look
+        self.assertEqual(steam_light, ["#99f8ff", "#000000", "#000000"])   # Colored Toggles' teal: the background on it
+        self.assertEqual(steam_dark[:2], ["#3b1c5c", "#ffffff"])  # a dark accent from Steam on a dark theme: white
+        self.assertEqual(light_theme[:2], ["#99f8ff", "#101828"])
+        self.assertEqual(follow[1], follow[2])                    # "Follow game" makes its own palette

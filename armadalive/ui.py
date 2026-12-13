@@ -6,7 +6,7 @@ from . import persistence
 CONFIG = os.path.expanduser("~/.config/armadalive/ui.json")
 
 
-DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100)
+DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100, steamAccent=False)
 
 SCALES = (100, 125, 150, 175)   # shortcut: four fixed steps, a free slider is not worth it until someone asks
 
@@ -152,7 +152,17 @@ class UiSettings(persistence.OwnerWriter, QObject):
 
     @Slot(str)
     def setAccent(self, rgb):
+        """A colour of the user's own; it replaces the accent from Steam."""
         if self._writes_paused:
             return
         self._s["accent"] = rgb if len(rgb) == 6 else ""
+        self._s["steamAccent"] = False
+        self._save()
+
+    @Slot(bool)
+    def setSteamAccent(self, on):
+        """The accent follows Steam's interface and so the Decky CSS Loader theme in use (palette.SteamAccent); off = the theme's own or the picked one."""
+        if self._writes_paused:
+            return
+        self._s["steamAccent"] = bool(on)
         self._save()
