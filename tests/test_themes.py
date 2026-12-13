@@ -67,3 +67,51 @@ class Styles(unittest.TestCase):
             self.assertIn(d.get("motion", "smooth"), ("smooth", "snappy", "bouncy", "gentle", "steps"), key)
             self.assertIn(d.get("font", ""), ("", "mono", "serif", "pixel", "term", "tech", "round", "fantasy", "hand"), key)
             self.assertIn(d.get("icons", "normal"), ("thin", "normal", "bold", "block", "line", "duo"), key)
+
+
+def theme_colours(*cases):
+    """Theme.apply(name, accent) for each "name,accent" case in a QML process of its own (Theme.qml is a singleton and needs a
+    graphical application); the accent, the text on it and the background after the colours have faded."""
+    import subprocess, sys
+    probe = r'''
+import sys
+from PySide6.QtCore import QEventLoop, QTimer, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+app = QGuiApplication([])
+engine = QQmlEngine()
+component = QQmlComponent(engine)
+component.setData(b"""import QtQuick
+QtObject {
+    function apply(args) { Theme.apply.apply(Theme, args) }
+    function read() { return [Theme.accent.toString(), Theme.accentText.toString(), Theme.bg.toString()].join(" ") }
+}""", QUrl.fromLocalFile(sys.argv[1] + "/Probe.qml"))
+obj = component.create()
+assert obj is not None, [e.toString() for e in component.errors()]
+for case in sys.argv[2:]:
+    obj.apply([v == "1" if v in ("0", "1") else v for v in case.split(",")])
+    loop = QEventLoop()
+    QTimer.singleShot(900, loop.quit)    # the colours fade over 600 ms
+    loop.exec()
+    print(obj.read())
+'''
+    result = subprocess.run([sys.executable, "-c", probe, os.path.dirname(QML)] + list(cases),
+                            env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return [line.split() for line in result.stdout.split("\n") if line.strip()]
+
+
+class AccentText(unittest.TestCase):
+    def test_no_property_is_named_like_a_signal_handler(self):
+        # `property color onAccent: ...` next to `accent` is the handler of accentChanged: the property was never set
+        for f in sorted(os.listdir(os.path.dirname(QML))):
+            if f.endswith(".qml"):
+                with open(os.path.join(os.path.dirname(QML), f)) as fh:
+                    self.assertEqual(re.findall(r"\bproperty\s+\w+\s+(on[A-Z]\w*)", fh.read()), [], f)
+
+    def test_text_on_the_accent_is_set_and_readable(self):
+        stock, steamos, macos, light_accent = theme_colours("stock,", "steamos,", "macos,", "macos,FABD2F")
+        self.assertEqual(stock, ["#a97be0", "#000000", "#000000"])       # dark themes: their background on the accent
+        self.assertEqual(steamos, ["#1a9fff", "#0b0f14", "#0b0f14"])
+        self.assertEqual(macos[:2], ["#0a6cdb", "#ffffff"])                # light themes: white on a dark accent
+        self.assertEqual(light_accent[:2], ["#fabd2f", "#101828"])         # and dark text on a light one

@@ -92,7 +92,7 @@ Sheet {
             color: Theme.accent
             border.width: page.follows ? 4 : 1
             border.color: page.follows ? Theme.text : Theme.border
-            Text { anchors.centerIn: parent; color: Theme.onAccent; font.pixelSize: 11; font.weight: Font.DemiBold; text: Tr.t("Theme") }
+            Text { anchors.centerIn: parent; color: Theme.accentText; font.pixelSize: 11; font.weight: Font.DemiBold; text: Tr.t("Theme") }
             MouseArea { anchors.fill: parent; onClicked: { page.paint(page.hex(Theme.accent)); ui.setLedFollow(true) } }
         }
     }
