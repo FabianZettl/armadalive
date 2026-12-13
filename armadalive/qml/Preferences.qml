@@ -225,6 +225,15 @@ Item {
                     }
                 }
             }
+            // the accent of Steam's interface, which a Decky CSS Loader theme changes; picking a swatch above turns it off
+            Setting {
+                title: Tr.t("Accent from Steam")
+                hint: Tr.t("Follows CSS Loader themes too")
+                label: page.look.steamAccent === true ? "Steam" : Tr.t("Theme")
+                on: page.look.steamAccent === true
+                last: true
+                onToggled: ui.setSteamAccent(page.look.steamAccent !== true)
+            }
         }
 
         Card {
