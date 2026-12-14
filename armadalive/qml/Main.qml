@@ -120,15 +120,16 @@ Window {
         activity.watch(win)
         syncPassword()
     }
-    // The stick LEDs follow the theme's accent, until the user picks a colour of their own (Stick LEDs tile on System). Only while the LEDs are on and the
-    // root helper can set them; a moment after the last change, because the accent fades and "Follow game" changes it with every game.
+    // The stick LEDs follow the theme's accent, until the user picks a colour of their own (Stick LEDs tile on System). Only while the LEDs are on, the
+    // device has them and the root helper can set them; a moment after the last change, because the accent fades and "Follow game" changes it with
+    // every game. On a device without them nothing is saved, so the colour read back never matches and each write would start the next one.
     function accentHex() { const c = Theme.accent; return [c.r, c.g, c.b].map(x => ("0" + Math.round(x * 255).toString(16)).slice(-2)).join("").toUpperCase() }
     Timer {
         id: ledSync
         interval: 1500
         onTriggered: {
             const d = settings.data, rgb = d.rgb || ({})
-            if (ui.state.ledFollow === false || d.helper !== true || rgb.enabled === false) return
+            if (ui.state.ledFollow === false || d.helper !== true || d.rgbSupported !== true || rgb.enabled === false) return
             if ((rgb.color || "").toUpperCase() !== win.accentHex()) settings.setRgb(true, win.accentHex(), rgb.brightness === undefined ? 25 : rgb.brightness)
         }
     }

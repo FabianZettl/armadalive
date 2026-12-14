@@ -1,5 +1,5 @@
 """Power profiles, fan curves and RGB: read as the user, written through the root helper."""
-import configparser, json, math, os, time
+import configparser, functools, json, math, os, subprocess, time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -84,6 +84,16 @@ def read_rgb():
         return {}
 
 
+@functools.cache
+def rgb_supported():
+    """Whether Armada has a lighting profile for this device. Only an explicit "no" (exit 1) counts: an armada-rgb without the
+    supported command fails another way and keeps the LEDs as they were. Asked once: the answer is the device's."""
+    try:
+        return subprocess.run(["armada-rgb", "supported"], capture_output=True, timeout=5).returncode != 1
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def _read_state(spec, dev):
     try:
         power = read_power()
@@ -93,7 +103,7 @@ def _read_state(spec, dev):
         helper = privileged.available()
     except OSError:
         helper = False
-    return dict(power, helper=helper, rgb=read_rgb(), device=dev,
+    return dict(power, helper=helper, rgb=read_rgb(), rgbSupported=rgb_supported(), device=dev,
                 presets=resolve_presets(spec, dev, power.get("gpuSteps", []),
                                         power.get("governors", []), power.get("curves", [])))
 

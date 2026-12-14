@@ -43,7 +43,8 @@ Item {
         { id: "keyboard", icon: "edit", label: Tr.t("Keyboard"), on: shell.keyboardPinned, act: () => shell.keyboard() },
         { id: "steam", icon: ss.exists ? "done" : "add", label: ss.exists ? Tr.t("In Steam") : Tr.t("Add to Steam"), on: ss.exists === true, act: () => steamShortcuts.add() }
     ]
-    readonly property var rawTiles: allTiles.filter(t => t.id !== "tailscale" || (cc.tailscale || ({})).state !== "missing")
+    readonly property var rawTiles: allTiles.filter(t => (t.id !== "tailscale" || (cc.tailscale || ({})).state !== "missing")
+                                                         && (t.id !== "led" || cfg.rgbSupported !== false))
     // the tiles in the order the user chose (Tiles keeps it); a long press on a tile starts moving, a tap on a second one swaps
     readonly property var tiles: { tileStore.order; return tileStore.arrange(rawTiles.map(t => t.id)).map(id => rawTiles.find(t => t.id === id)) }
     readonly property int pageCount: Math.ceil(tiles.length / 8)
