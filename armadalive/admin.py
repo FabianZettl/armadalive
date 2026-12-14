@@ -1,5 +1,5 @@
 """The two one-time setup steps that need root (root helper, AYN button), run from the app after the user types their password."""
-import os, subprocess, threading
+import functools, os, subprocess, threading
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from . import privileged
@@ -22,9 +22,20 @@ def helper_state():
     return "ok" if same else "outdated"
 
 
+@functools.cache
+def ayn_map():
+    """Where this device's override goes. ayn-button.sh knows which key each device uses, so it is asked once rather
+    than repeating that here; without an answer the Thor's map is assumed."""
+    try:
+        r = subprocess.run(["sh", f"{SHARE}/scripts/{SCRIPTS['ayn']}", "--path"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return AYN_MAP
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else AYN_MAP
+
+
 def ayn_done():
     try:
-        return "dbus: ui_quick2" in open(AYN_MAP).read()
+        return "dbus: ui_quick2" in open(ayn_map()).read()
     except OSError:
         return False
 

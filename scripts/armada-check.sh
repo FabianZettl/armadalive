@@ -103,13 +103,12 @@ echo "INFO  ES-DE state dir exists: $(test -d $XDG_RUNTIME_DIR/armadalive && ech
 check "plasma-keyboard process" pgrep -f "plasma-keyboard|maliit"
 
 echo "== AYN button"
-check "InputPlumber override installed" test -f /etc/inputplumber/capability_maps.d/ayn_type2.yaml
-check "override sends the AYN key to ui_quick2" grep -q "dbus: ui_quick2" /etc/inputplumber/capability_maps.d/ayn_type2.yaml
-cat > /tmp/ac_map.sh <<'SH'
-src=/usr/share/inputplumber/capability_maps/ayn_type2.yaml; dst=/etc/inputplumber/capability_maps.d/ayn_type2.yaml
-grep -q 'button: QuickAccess2' "$src" || { echo "system map has no QuickAccess2 (changed upstream)"; exit 1; }
-sed '/name: AYN Key/,/button: QuickAccess2/{s/^      gamepad:$/      dbus: ui_quick2/;/button: QuickAccess2/d}' "$src" > /tmp/ac_expected.yaml
-diff <(grep -v '^#' /tmp/ac_expected.yaml) <(grep -v '^#' "$dst") >/dev/null && echo "override matches the current system map" || { echo "override differs from the current system map: run ayn-button.sh again"; exit 1; }
+AYN_DST=$(sh "$SRC/scripts/ayn-button.sh" --path)
+check "InputPlumber override installed" test -f "$AYN_DST"
+check "override sends the AYN key to ui_quick2" grep -q "dbus: ui_quick2" "$AYN_DST"
+cat > /tmp/ac_map.sh <<SH
+sh "$SRC/scripts/ayn-button.sh" --print > /tmp/ac_expected.yaml || { echo "system map lacks the expected key (changed upstream)"; exit 1; }
+diff <(grep -v '^#' /tmp/ac_expected.yaml) <(grep -v '^#' "$AYN_DST") >/dev/null && echo "override matches the current system map" || { echo "override differs from the current system map: run ayn-button.sh again"; exit 1; }
 SH
 check "override is current with the system's map" bash /tmp/ac_map.sh
 check "InputPlumber D-Bus service" busctl --system status org.shadowblip.InputPlumber
