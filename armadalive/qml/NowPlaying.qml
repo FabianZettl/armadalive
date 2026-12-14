@@ -13,10 +13,16 @@ Item {
     // only a real change of game, logo or background starts a transition, not every refresh of the state
     readonly property string sig: [s.kind, s.title, s.logo, s.fanart].join("|")
 
+    // A game that starts may want this screen: melonDS and Azahar lease the panel, and that fails while we keep drawing (#43). Hold still for a while.
+    readonly property bool playing: s.playing === true
+    onPlayingChanged: playing ? hold.restart() : hold.stop()
+    Timer { id: hold; interval: 15000 }
+    readonly property bool moving: !idle && animate && presentationActive && visible && !hold.running
+
     // slow 0..1..0 swell that drives the idle motion of the logo
     property real breathe: 0
     SequentialAnimation on breathe {
-        running: !root.idle && root.animate && root.presentationActive && root.visible
+        running: root.moving
         loops: Animation.Infinite
         NumberAnimation { to: 1; duration: 3600; easing.type: Easing.InOutSine }
         NumberAnimation { to: 0; duration: 3600; easing.type: Easing.InOutSine }
@@ -25,7 +31,7 @@ Item {
     // -1..1..-1 swing for the tilt; its period differs from the float above, so the two never line up
     property real sway: -1
     SequentialAnimation on sway {
-        running: !root.idle && root.animate && root.presentationActive && root.visible
+        running: root.moving
         loops: Animation.Infinite
         NumberAnimation { to: 1; duration: 2600; easing.type: Easing.InOutSine }
         NumberAnimation { to: -1; duration: 2600; easing.type: Easing.InOutSine }

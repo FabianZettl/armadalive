@@ -239,6 +239,16 @@ app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             QTest.qWait(200)
             assert page.property("breathe") > 0, page.property("breathe")
 
+            # a game that starts gets a still screen (#43); the motion comes back when it ends
+            backends["nowPlaying"].value["playing"] = True
+            backends["nowPlaying"].changed.emit()
+            still = page.property("breathe")
+            QTest.qWait(200)
+            assert not page.property("moving") and page.property("breathe") == still, page.property("breathe")
+            backends["nowPlaying"].value["playing"] = False
+            backends["nowPlaying"].changed.emit()
+            assert page.property("moving")
+
             with tempfile.TemporaryDirectory() as directory:
                 path = directory + "/logo.png"
                 image = QImage(64, 32, QImage.Format.Format_RGB32)
