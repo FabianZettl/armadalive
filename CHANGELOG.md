@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.
+- **Safer updates** (#36, thanks Brendan Noble): an update only counts once the app window is really there, otherwise the previous version comes back.
+- **AYANEO Pocket DS** (#40, thanks btd1337): the key with the share-like icon takes the place of the AYN button.
+- **No stick LEDs, no LED calls** (#42, thanks btd1337): devices without them no longer call the root helper every 1.7 seconds, and the tile is hidden.
+
 ## 1.2.0
 
 - **New theme: GTA VI** (Games group): sunset purple and pink, colours only.
