@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.
 - **Safer updates** (#36, thanks Brendan Noble): an update only counts once the app window is really there, otherwise the previous version comes back.
