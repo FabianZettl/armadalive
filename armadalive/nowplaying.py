@@ -286,29 +286,57 @@ def _rom_path(path, root, custom=()):
     return "", ""
 
 
-def running_game():
-    """The ES-DE style event of an emulator that is running right now, found by the ROM it was started with."""
+RESOLUTION_EMULATORS = {
+    "dolphin-emu": ("gc", "wii"),
+    "ppsspp": ("psp",),
+    "armsx2": ("ps2",),
+    "pcsx2": ("ps2",),
+}
+
+
+def _scan_emulators():
+    """Return the foreground game and every active emulator's resolution systems."""
     rom_dir, definitions = _rom_configuration()
     custom, best = _custom_folders(rom_dir, definitions), None
+    active = set()
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
         try:
-            args = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+            with open(f"/proc/{pid}/cmdline", "rb") as cmdline:
+                args = cmdline.read().split(b"\0")
         except OSError:
             continue
-        if not os.path.basename(args[0].decode(errors="replace")).lower().startswith(EMULATORS):
+        executable = os.path.basename(args[0].decode(errors="replace")).lower()
+        if not executable.startswith(EMULATORS):
             continue
+        for prefix, systems in RESOLUTION_EMULATORS.items():
+            if executable.startswith(prefix):
+                active.update(systems)
+                break  # These files stay in use even when no ROM can be identified.
         for arg in args[1:]:
             text = arg.decode(errors="replace")
             system, game = _rom_path(text, rom_dir, custom)
-            if game and (best is None or int(pid) > best[0]):  # the newest process wins
-                best = (int(pid), system, game)
+            if game:
+                if best is None or int(pid) > best[0]:  # The newest process supplies the UI.
+                    best = (int(pid), system, game)
+                break
     if not best:
-        return None
+        return None, frozenset(active)
     _, system, game = best
     folder = _system_folder(system, rom_dir, definitions.get(system))
-    return dict(event="game-start", system=system, path=os.path.join(folder, game), name=os.path.splitext(os.path.basename(game))[0], pid=best[0])
+    event = dict(event="game-start", system=system, path=os.path.join(folder, game),
+                 name=os.path.splitext(os.path.basename(game))[0], pid=best[0])
+    return event, frozenset(active)
+
+
+def running_game():
+    return _scan_emulators()[0]
+
+
+def _process_snapshot():
+    game, active = _scan_emulators()
+    return game, esde_running(), steam_running(), active
 
 def steam_running():
     """True while Steam runs some game of its own (`reaper SteamLaunch AppId=...`): a Steam game or a shortcut, but not ES-DE
@@ -708,6 +736,8 @@ class NowPlaying(QObject):
         self._event, self._steam, self._proc = {}, None, None
         self._ui_focus, self._ui_app, self._hold, self._esde = False, (0, ""), 0.0, False
         self._pinned = False
+        self.processes_known = False  # Initial absence of a snapshot is not observed idle.
+        self.active_emulator_systems = frozenset()
         self.running = False     # a game is really running (a process), even while Steam's UI is in front
         self._sgame = None       # the non-Steam shortcut in front, if it is a game of its own
         self._shortcut = False   # a non-Steam shortcut (ES-DE itself, or an emulator it started) is in front
@@ -729,7 +759,7 @@ class NowPlaying(QObject):
         timer = QTimer(self)
         timer.timeout.connect(self._poll)
         timer.start(400)
-        self._procs = Poller(self, lambda: (running_game(), esde_running(), steam_running()), self._scan, 2000)   # /proc walk: a worker thread
+        self._procs = Poller(self, _process_snapshot, self._scan, 2000)   # /proc walk: a worker thread
         self._poll()
 
     @Property("QVariant", notify=changed)
@@ -753,13 +783,18 @@ class NowPlaying(QObject):
         self._update()
 
     def _scan(self, found):
-        game, esde, steam = found
+        first = not self.processes_known
+        self.processes_known = True
+        game, esde, steam, active = found
         moved = game != self._proc or esde != self._esde
         self._proc, self._esde = game, esde
         running = bool(game or steam)
-        moved = moved or running != self.running
-        self.running = running
-        if moved:
+        observed = first or active != self.active_emulator_systems or running != self.running
+        self.active_emulator_systems, self.running = active, running
+        if self._pinned or self._focus_pending:
+            if observed:
+                self.changed.emit()
+        elif moved or observed:
             self._update()
 
     def _ui_selected(self, appid, name):
