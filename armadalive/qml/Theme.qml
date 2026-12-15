@@ -19,7 +19,11 @@ QtObject {
     readonly property color accentSoft: Qt.rgba(accent.r * 0.24 + card.r * 0.76, accent.g * 0.24 + card.g * 0.76, accent.b * 0.24 + card.b * 0.76, 1)
     // light themes: a dark text on a light accent, white on a dark one; dark themes keep the old dark-on-accent look
     readonly property bool light: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b > 0.5
-    readonly property color onAccent: !light ? bg : (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b < 0.5 ? "#ffffff" : "#101828")
+    // (not "onAccent": next to the property "accent" QML reads that name as the handler of accentChanged, and the colour was never set)
+    // an accent from outside the theme (Steam's, see apply) can be dark on a dark theme too: then white text on it
+    property bool outsideAccent: false
+    readonly property bool darkAccent: 0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b < 0.5
+    readonly property color accentText: !light ? (outsideAccent && darkAccent ? "#ffffff" : bg) : (darkAccent ? "#ffffff" : "#101828")
     readonly property color warm: "#f0a43a"
     readonly property color hot: "#ef5b5b"
     // Style: what a theme changes besides its colours. shape: how round the buttons, cards and discs are; pattern: a faint backdrop (Backdrop.qml);
@@ -200,8 +204,10 @@ QtObject {
         iconW = ic.w; iconCap = ic.cap; iconJoin = ic.join; iconFill = ic.fill
         speed = m.speed; ease = m.ease; popEase = m.pop; overshoot = m.over
     }
-    function apply(name, accentRgb) {
+    // outside: the accent comes from Steam's interface, not from the theme or this app's swatches (see accentText)
+    function apply(name, accentRgb, outside) {
         setStyle(name)
+        outsideAccent = !!outside && name !== "follow"
         if (name === "follow" && accentRgb) {
             const a = Qt.color("#" + accentRgb)
             bg = tinted(a, 0.07); card = tinted(a, 0.14); circle = tinted(a, 0.24); border = tinted(a, 0.32)

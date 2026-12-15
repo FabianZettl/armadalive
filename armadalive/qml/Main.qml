@@ -105,15 +105,22 @@ Window {
     function requestFollowColor() { artwork.request(followSource, followActive) }
     onFollowSourceChanged: requestFollowColor()
     onFollowActiveChanged: requestFollowColor()
+    // "Accent from Steam" (Settings, Appearance) reads Steam's accent, the Decky CSS Loader theme's if one is in use, while the window
+    // is shown; coming back to the app reads it again. "Follow game" builds its whole palette from the artwork and keeps it.
+    readonly property bool steamAccentOn: ui.state.steamAccent === true && ui.state.theme !== "follow"
+    readonly property bool steamAccentActive: presentationActive && steamAccentOn
+    onSteamAccentActiveChanged: steamAccent.setActive(steamAccentActive)
     function applyTheme() {
-        Theme.apply(ui.state.theme, ui.state.theme === "follow" ? followColor : ui.state.accent)
+        Theme.apply(ui.state.theme, ui.state.theme === "follow" ? followColor : steamAccentOn ? steamAccent.color : ui.state.accent, steamAccentOn)
         ui.applyFont(Theme.fontFamily)
     }
     onFollowColorChanged: applyTheme()
+    Connections { target: steamAccent; function onChanged() { win.applyTheme() } }
     Component.onCompleted: {
         if (dimEnabled) idle.start()
         applyVisibility()
         requestFollowColor()
+        steamAccent.setActive(steamAccentActive)
         applyTheme()
         Tr.lang = ui.state.lang
         ledSync.start()
@@ -425,7 +432,7 @@ Window {
             width: parent.width - 24 * win.u
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: toast.bad ? "#ffffff" : Theme.onAccent
+            color: toast.bad ? "#ffffff" : Theme.accentText
             font.pixelSize: 16 * win.u
             text: toast.text
         }
@@ -456,7 +463,7 @@ Window {
             width: parent.width - 24 * win.u
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: Theme.onAccent
+            color: Theme.accentText
             font.pixelSize: 16 * win.u
             text: {
                 const base = ({ check: Tr.t("Checking saves…"), sync: Tr.t("Syncing saves"), start: Tr.t("Starting"), upload: Tr.t("Uploading saves…") })[ludoBar.phase] || ""

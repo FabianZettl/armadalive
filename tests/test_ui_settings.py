@@ -16,7 +16,7 @@ class Persistence(unittest.TestCase):
     def test_choices_survive_a_restart(self):
         a = ui.UiSettings()
         a.setTheme("famicom"); a.setAccent("68E1FB"); a.setLang("de"); a.setAnimate(False); a.setDim(False)
-        self.assertEqual(ui.UiSettings().state, dict(theme="famicom", accent="68E1FB", lang="de", animate=False, dim=False, close=True, heat=85, apps=True, ledFollow=True, onboarded=False, scale=100))
+        self.assertEqual(ui.UiSettings().state, dict(theme="famicom", accent="68E1FB", lang="de", animate=False, dim=False, close=True, heat=85, apps=True, ledFollow=True, onboarded=False, scale=100, steamAccent=False))
 
     def test_a_file_with_every_key_is_read(self):  # this used to raise and silently fall back to the defaults
         write(dict(theme="ps2", accent="", lang="de", animate=False, dim=False, close=True, heat=85, apps=True))
@@ -45,6 +45,16 @@ class Persistence(unittest.TestCase):
         self.assertEqual(ui.saved_scale(), 150)
         write({"scale": 999})
         self.assertEqual(ui.saved_scale(), 100)
+
+    def test_the_steam_accent_is_off_by_default_and_a_picked_colour_turns_it_off(self):
+        s = ui.UiSettings()
+        self.assertFalse(s.state["steamAccent"])                  # nobody gets a different look without asking for it
+        s.setSteamAccent(True)
+        self.assertTrue(ui.UiSettings().state["steamAccent"])
+        s.setTheme("dracula")                                     # a new theme keeps following Steam
+        self.assertTrue(ui.UiSettings().state["steamAccent"])
+        s.setAccent("2EE59D")                                     # a colour of one's own replaces Steam's
+        self.assertEqual((ui.UiSettings().state["steamAccent"], ui.UiSettings().state["accent"]), (False, "2EE59D"))
 
     def test_an_unknown_language_is_refused(self):
         s = ui.UiSettings(); s.setLang("xx")
