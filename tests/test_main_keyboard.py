@@ -16,6 +16,9 @@ class MainKeyboard(unittest.TestCase):
     def test_presentation_follows_visibility_and_blanking(self):
         self.exercise_cases("presentation")
 
+    def test_ayn_press_comes_up_over_a_dual_screen_app(self):
+        self.exercise_cases("ayn")
+
     def exercise_cases(self, *cases):
         for case in cases:
             with self.subTest(case=case):
@@ -108,6 +111,40 @@ def exercise(case):
         def run(self, action, password):
             self.commands.append((action, password))
 
+    class OuterLayer(QObject):
+        changed = Signal()
+        state = (False, False)          # covered, lifted
+
+        @Property(bool, notify=changed)
+        def covered(self):
+            return self.state[0]
+
+        @Property(bool, notify=changed)
+        def lifted(self):
+            return self.state[1]
+
+        def set(self, covered, lifted):
+            self.state = covered, lifted
+            self.changed.emit()
+
+        @Slot()
+        def lift(self):
+            if self.covered:
+                self.set(False, True)
+
+        @Slot()
+        def drop(self):
+            self.set(True, False)
+
+    class Shell(QObject):
+        @Slot(result=bool)
+        def hasKwin(self):
+            return False
+
+        @Slot()
+        def activate(self):
+            pass
+
     app = QGuiApplication(["armadalive", "--windowed"])
     engine = QQmlEngine()
     backends = {
@@ -121,6 +158,8 @@ def exercise(case):
                  "media", "onboarding", "rules", "settings", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
+    backends["shell"] = Shell()
+    backends["outerLayer"] = OuterLayer()
     for name, backend in backends.items():
         engine.rootContext().setContextProperty(name, backend)
     from armadalive.controls_layout import ControlsLayout
@@ -178,7 +217,21 @@ def exercise(case):
         touch.release(0, end).commit()
 
     controls = next(item for item in items(window.contentItem()) if item.property("label") == "Controls")
-    if case == "presentation":
+    if case == "ayn":
+        ayn, outer = backends["ayn"], backends["outerLayer"]
+        outer.set(True, False)                  # a dual-screen app covers Plasma: the press comes up over it, the next one goes back
+        assert not window.property("presentationActive")
+        ayn.pressed.emit()
+        ayn.released.emit()
+        assert outer.lifted and window.property("presentationActive")
+        window.setProperty("pressWasFront", True)       # what a press in front sets; this test has no KWin
+        ayn.released.emit()
+        assert outer.covered and window.visibility() != window.Visibility.Minimized, "the app shows again; the window stays for next time"
+        outer.set(False, False)                 # no such app: the window itself goes away
+        window.setProperty("pressWasFront", True)
+        ayn.released.emit()
+        assert window.visibility() == window.Visibility.Minimized
+    elif case == "presentation":
         loaded = next(item for item in items(window.contentItem()) if item.property("presentationActive") is True)
         artwork = backends["artwork"]
         assert backends["activity"].watched

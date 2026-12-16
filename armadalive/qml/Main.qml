@@ -40,7 +40,7 @@ Window {
     // the screen dims a little after 10 s without a touch; the next touch wakes it (and does nothing else)
     property bool dimmed: false
     property bool blanked: false        // screen off: true black, ignores touches, a long press or the AYN button wakes it
-    readonly property bool presentationActive: visible && visibility !== Window.Hidden && visibility !== Window.Minimized && !blanked
+    readonly property bool presentationActive: visible && visibility !== Window.Hidden && visibility !== Window.Minimized && !blanked && !outerLayer.covered
     property bool pressWasBlanked: false
     property bool pressWasFront: false
     property string askDemo: ""     // snapshots only: open the password dialog
@@ -160,7 +160,7 @@ Window {
         // Going away waits for the release, because holding the button turns the screen off and must not hide the window first.
         function onPressed() {
             win.pressWasBlanked = win.blanked
-            win.pressWasFront = shell.hasKwin() && win.active && win.visible && !win.blanked && win.visibility !== Window.Minimized
+            win.pressWasFront = shell.hasKwin() && win.active && win.visible && !win.blanked && win.visibility !== Window.Minimized && !outerLayer.covered
             if (!win.pressWasFront) win.bringUp()
             else win.wake()
             check.restart()
@@ -168,7 +168,7 @@ Window {
         function onReleased() {
             if (!win.pressWasFront) return
             win.pressWasFront = false
-            win.showMinimized()
+            win.stepBack()
         }
     }
     function bringUp() {
@@ -179,6 +179,12 @@ Window {
         raise()
         requestActivate()
         shell.activate()
+        outerLayer.lift()       // a dual-screen app can cover all of Plasma, this window included
+    }
+    // out of the way again: over a dual-screen app Plasma as a whole steps back, otherwise only this window does
+    function stepBack() {
+        if (outerLayer.lifted) outerLayer.drop()
+        else showMinimized()
     }
     // holding Start + Select starts a countdown; the window comes up so it can be seen
     Connections {

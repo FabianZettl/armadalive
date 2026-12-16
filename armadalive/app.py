@@ -39,6 +39,7 @@ from .trackpad import Trackpad
 from .ui import UiSettings, saved_scale
 from .updater import Updater
 from .onboarding import Onboarding
+from .outer_layer import OuterLayer
 from .system import SystemMonitor
 from .cheats import Cheats
 from .controls_layout import ControlsLayout
@@ -107,6 +108,7 @@ def main():
                     health=Health(steamui), rules=rules, tileStore=tiles,
                     battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
     pad = backends["pad"] = Pad()   # must stay referenced, like the rest
+    backends["outerLayer"] = OuterLayer()
     backends["closer"] = Closer(pad, gamescope, now, backends["ui"])
     backends["thermal"] = Thermal(monitor, backends["ui"])
     backends["rules"].history = history
