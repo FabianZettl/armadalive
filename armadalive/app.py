@@ -18,6 +18,7 @@ from .backup import Backup, recover_restore
 from .battery import Battery
 from .closer import Closer
 from .gamepad import Pad
+from .keyboard import Keyboard
 from .ludo import LudoSync
 from .manuals import Manuals
 from .media import Media
@@ -29,6 +30,7 @@ from .health import Health
 from .nowplaying import NowPlaying
 from .settings import CONFIRM_S, Settings
 from .shell import Shell
+from .steam_keyboard import SteamKeyboard
 from .steamshortcuts import SteamShortcuts
 from .steamui import SteamUi
 from .activity import Activity
@@ -105,11 +107,12 @@ def main():
     app.aboutToQuit.connect(backup.flushWriters)
     backends = dict(steamui=steamui, gamescope=gamescope, nowPlaying=now, system=monitor, ayn=AynButton(), settings=Settings(), apps=app_catalog, history=history, gameinfo=GameInfo(history), shell=Shell(), controls=Controls(), ui=ui, updater=Updater(), admin=Admin(),
                     health=Health(steamui), rules=rules, tileStore=tiles,
-                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
+                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), keyboard=Keyboard(), steamKeyboard=SteamKeyboard(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
     pad = backends["pad"] = Pad()   # must stay referenced, like the rest
     backends["closer"] = Closer(pad, gamescope, now, backends["ui"])
     backends["thermal"] = Thermal(monitor, backends["ui"])
     backends["rules"].history = history
+    backends["keyboard"].entered.connect(backends["steamKeyboard"].entered)
     for name, obj in backends.items():
         engine.rootContext().setContextProperty(name, obj)
     # closing the window only hides it: the app keeps listening for the AYN button and can bring itself back
@@ -136,7 +139,7 @@ def main():
         # back to "Game": {"event": {...}} like ES-DE sends, or {"ui": [appid, "name"]} for Steam's UI; none means idle
         demo = json.loads(sys.argv[sys.argv.index("--demo") + 1]) if "--demo" in sys.argv else {}
         backends["nowPlaying"].pin(demo.get("event"), demo.get("ui"))
-        window.setProperty("page", ["now", "apps", "system", "prefs", "tuning", "cheats", "manual", "graphs", "controls", "tasks", "stats", "info", "rules"][page] if page < 13 else "now")
+        window.setProperty("page", ["now", "apps", "system", "prefs", "tuning", "cheats", "manual", "graphs", "controls", "tasks", "stats", "info", "rules", "keyboard"][page] if page < 14 else "now")
         if "--step" in sys.argv:  # for screenshots of the first-run setup: jump to that step
             window.findChild(QObject, "onboarding").setProperty("step", int(sys.argv[sys.argv.index("--step") + 1]))
         if "--theme" in sys.argv:  # for screenshots too: not written to the settings file

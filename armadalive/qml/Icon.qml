@@ -90,6 +90,21 @@ Canvas {
             c.arc(12, 13, 8, -Math.PI * 0.3, Math.PI * 1.3, false); ln(c, 12, 3, 12, 11); break
         case "pad":         // two trackpads
             rr(c, 3, 6, 8, 12, 2.5); rr(c, 13, 6, 8, 12, 2.5); break
+        case "keyboard":
+            rr(c, 2.5, 6, 19, 12, 2.5); ln(c, 8, 14.8, 16, 14.8)
+            for (const p of [6.5, 10.2, 13.8, 17.5]) ln(c, p, 10, p + 0.1, 10)
+            break
+        case "shift":
+            c.moveTo(12, 4); c.lineTo(20, 12); c.lineTo(15.5, 12); c.lineTo(15.5, 19.5); c.lineTo(8.5, 19.5); c.lineTo(8.5, 12); c.lineTo(4, 12); c.closePath(); break
+        case "backspace":
+            c.moveTo(8, 5.5); c.lineTo(21.5, 5.5); c.lineTo(21.5, 18.5); c.lineTo(8, 18.5); c.lineTo(2.5, 12); c.closePath()
+            ln(c, 11.5, 9.5, 16.5, 14.5); ln(c, 16.5, 9.5, 11.5, 14.5); break
+        case "enter":
+            c.moveTo(20, 5); c.lineTo(20, 13.5); c.lineTo(4.5, 13.5); c.moveTo(9, 9); c.lineTo(4.5, 13.5); c.lineTo(9, 18); break
+        case "left": c.moveTo(15, 5); c.lineTo(8, 12); c.lineTo(15, 19); break
+        case "right": c.moveTo(9, 5); c.lineTo(16, 12); c.lineTo(9, 19); break
+        case "up": c.moveTo(5, 15); c.lineTo(12, 8); c.lineTo(19, 15); break
+        case "down": c.moveTo(5, 9); c.lineTo(12, 16); c.lineTo(19, 9); break
         case "graph":
             ln(c, 4, 4, 4, 20); ln(c, 4, 20, 20, 20); c.moveTo(6, 16); c.lineTo(10, 11); c.lineTo(13, 14); c.lineTo(19, 6); break
         case "star":

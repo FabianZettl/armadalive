@@ -18,6 +18,7 @@ Window {
         { id: "cheats", label: Tr.t("Cheats"), icon: "cheats", file: "Cheats.qml", has: now.hasCheats, under: "now" },
         { id: "apps", label: Tr.t("Apps"), icon: "apps", file: "Apps.qml", has: ui.state.apps !== false },
         { id: "controls", label: Tr.t("Controls"), icon: "pad", file: "Trackpad.qml", has: true },
+        { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard", file: "Keyboard.qml", has: true },
         { id: "system", label: Tr.t("System"), icon: "gear", file: "System.qml", has: true },
         { id: "prefs", label: Tr.t("Settings"), icon: "info", file: "Preferences.qml", has: true, under: "system" },
         { id: "tuning", label: Tr.t("Tuning"), icon: "perf", file: "Tuning.qml", has: true, under: "system" },
@@ -77,6 +78,30 @@ Window {
     // sees every touch, takes none; a finger that stays down and moves (a slider, a scroll, the trackpad) is not idle either
     // a finger that lies still on the glass is not idle either: the timer checks `touch.active` before it dims, and lifting the finger starts it again
     PointHandler { id: touch; target: null; onActiveChanged: win.wake(); onPointChanged: if (active && win.dimEnabled) idle.restart() }
+    // a touch beside the text field being typed in ends the typing, which puts the on-screen keyboard away. Only once the finger is up, as the
+    // window grows when the keyboard goes; what was touched still gets the touch
+    property Item pressedBeside: null
+    Item {
+        anchors.fill: parent
+        z: 10000        // above everything, or an item that takes the touch would hide it from this handler
+        PointHandler {
+            target: null
+            onActiveChanged: {
+                if (active) win.pressedBeside = win.typingBeside(point.scenePressPosition)
+                else if (win.pressedBeside) Qt.callLater(win.endTyping)
+            }
+        }
+    }
+    function typingBeside(at) {
+        const field = activeFocusItem
+        if (!(field instanceof TextInput) || field.readOnly) return null
+        const p = field.mapFromItem(null, at.x, at.y), edge = 12
+        return p.x < -edge || p.y < -edge || p.x > field.width + edge || p.y > field.height + edge ? field : null
+    }
+    function endTyping() {
+        if (pressedBeside && pressedBeside === activeFocusItem) pressedBeside.focus = false
+        pressedBeside = null
+    }
     // every touch, click and key on the window, whichever item takes it (activity.py): the timer starts again for all of them, a finger going down or up included
     Connections { target: activity; function onSeen() { if (!win.dimmed && win.dimEnabled) idle.restart() } }
     // a new game, logo or background (scrolling in ES-DE or Steam, a game starting) brightens it too
@@ -119,6 +144,7 @@ Window {
         ledSync.start()
         activity.watch(win)
         syncPassword()
+        steamKeyboard.setBlocked(steamKeyboardHeld)
     }
     // The stick LEDs follow the theme's accent, until the user picks a colour of their own (Stick LEDs tile on System). Only while the LEDs are on, the
     // device has them and the root helper can set them; a moment after the last change, because the accent fades and "Follow game" changes it with
@@ -180,6 +206,55 @@ Window {
         requestActivate()
         shell.activate()
     }
+    // The Keyboard page stands in for Steam's on-screen keyboard: that one is held back, and the page opens when Steam asks for it. Switched off in
+    // Settings, Steam's is only held back while the page is in view: two at once are one too many.
+    // One keyboard at a time: while the bottom screen's own is up for a text field down here, the page waits until that one is gone.
+    property bool steamWaits: false
+    function openForSteam() {
+        steamWaits = false
+        if (keyboardInView || ui.state.steamKeyboard === false) return
+        tookOver.restart()          // first: the page can be in view at once, which stops it
+        if (passwordOpen || onboardingOverlay.visible) return
+        const before = { page: current.id, blanked: blanked, behind: !active || visibility === Window.Minimized }
+        bringUp()
+        go("keyboard")
+        beforeKeyboard = before
+    }
+    Connections {
+        target: shell
+        function onKeyboardChecked(up) {
+            if (!win.steamWaits) return
+            if (up) lookAgain.restart()
+            else win.openForSteam()
+        }
+    }
+    Timer { id: lookAgain; interval: 700; onTriggered: if (win.steamWaits) shell.checkKeyboard() }
+    property var beforeKeyboard: null       // while the page is open because of Steam: the page and the state of the screen before
+    onPageChanged: beforeKeyboard = null
+    readonly property bool keyboardInView: current.id === "keyboard" && presentationActive && active
+    readonly property bool steamKeyboardHeld: keyboardInView || (!windowed && ui.state.steamKeyboard !== false)
+    onKeyboardInViewChanged: if (keyboardInView) tookOver.stop()       // it came up; the user may be done with it before the time is over
+    onSteamKeyboardHeldChanged: steamKeyboard.setBlocked(steamKeyboardHeld)
+    Connections {
+        target: steamKeyboard
+        function onAsked() {
+            if (ui.state.steamKeyboard === false) return
+            if (win.keyboardInView) { win.wake(); return }
+            win.steamWaits = true
+            shell.checkKeyboard()
+        }
+        // Steam is done with the keyboard: back to what was here before, unless the user has gone somewhere else meanwhile
+        function onClosed() {
+            win.steamWaits = false
+            const before = win.beforeKeyboard
+            win.beforeKeyboard = null
+            if (!before || !win.keyboardInView) return
+            win.go(before.page)
+            if (before.blanked) win.blanked = true
+            else if (before.behind) win.showMinimized()
+        }
+    }
+    Timer { id: tookOver; interval: 2500; onTriggered: if (!win.keyboardInView) steamKeyboard.standAside() }     // never leave the user without any keyboard
     // holding Start + Select starts a countdown; the window comes up so it can be seen
     Connections {
         target: closer
@@ -230,8 +305,8 @@ Window {
             target: null
             yAxis.enabled: false
             // not over the app grid (Apps page, or the Game page while idle): a sideways drag there scrolls the grid, and this handler
-            // would take it over (a lock set on touch-down came too late); the bar still switches pages
-            enabled: win.current.id !== "manual" && !Gesture.locked && win.current.id !== "apps" && !(win.home && win.now.kind === "idle")
+            // would take it over (a lock set on touch-down came too late); the bar still switches pages. Nor on the keyboard, where thumbs slide
+            enabled: win.current.id !== "manual" && win.current.id !== "keyboard" && !Gesture.locked && win.current.id !== "apps" && !(win.home && win.now.kind === "idle")
             onActiveChanged: {
                 if (active || Gesture.locked) return
                 const dx = centroid.position.x - centroid.pressPosition.x
@@ -347,7 +422,7 @@ Window {
         width: parent.width - 36 * win.u
         height: 46 * win.u
         y: nav.y - height - 6 * win.u
-        visible: media.state.active === true && win.chrome
+        visible: media.state.active === true && win.chrome && win.current.id !== "keyboard"     // the keys need the height
         radius: Theme.radius * win.u
         color: Theme.card
         Column {
@@ -567,7 +642,8 @@ Window {
         opacity: win.dimmed ? 0.6 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 500 } }
-        MouseArea { anchors.fill: parent; enabled: win.dimmed; onPressed: win.wake() }
+        // the keyboard takes the touch that wakes the screen too (a press wakes it anyway, see `touch`): a first letter must not get lost
+        MouseArea { anchors.fill: parent; enabled: win.dimmed && win.current.id !== "keyboard"; onPressed: win.wake() }
     }
 
     // screen off: nothing but black, touches are swallowed, only holding a finger down or the AYN button brings it back
