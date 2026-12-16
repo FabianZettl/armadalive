@@ -13,6 +13,9 @@ class MainKeyboard(unittest.TestCase):
     def test_touch_navigation_and_blanking(self):
         self.exercise_cases("touch")
 
+    def test_the_keyboard_page_opens_when_steam_asks_for_a_keyboard(self):
+        self.exercise_cases("steam")
+
     def test_presentation_follows_visibility_and_blanking(self):
         self.exercise_cases("presentation")
 
@@ -22,7 +25,7 @@ class MainKeyboard(unittest.TestCase):
                 result = subprocess.run(
                     [sys.executable, "-m", "tests.test_main_keyboard", case],
                     env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), capture_output=True,
-                    text=True, timeout=10,
+                    text=True, timeout=20,
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -48,6 +51,11 @@ def exercise(case):
         notice = Signal(str, str)
         alert = Signal(int, str)
         catalogChanged = Signal()
+        asked = Signal()
+        closed = Signal()
+        mouse = Signal(str, bool)
+        padToggled = Signal()
+        felt = Signal()
 
         def __init__(self, value):
             super().__init__()
@@ -104,9 +112,40 @@ def exercise(case):
         def watch(self, _):
             self.watched = True
 
+        @Slot(bool)
+        def setBlocked(self, on):
+            self.commands.append(on)
+
+        keyboardChecked = Signal(bool)
+        keyboardUp = False
+
+        @Slot()
+        def checkKeyboard(self):
+            self.keyboardChecked.emit(self.keyboardUp)
+
+        @Slot()
+        def standAside(self):
+            self.commands.append("aside")
+
+        @Slot()
+        def activate(self):
+            pass
+
         @Slot(str, str)
         def run(self, action, password):
             self.commands.append((action, password))
+
+    class Panel(QObject):
+        changed = Signal()
+        lit = True
+
+        @Property(bool, notify=changed)
+        def on(self):
+            return self.lit
+
+        def set(self, on):
+            self.lit = on
+            self.changed.emit()
 
     app = QGuiApplication(["armadalive", "--windowed"])
     engine = QQmlEngine()
@@ -118,9 +157,15 @@ def exercise(case):
         "ludo": Backend({"phase": "", "title": ""}),
     }
     for name in ("activity", "apps", "artwork", "ayn", "battery", "controls", "emulatorControl", "health",
-                 "media", "onboarding", "rules", "settings", "steamShortcuts", "system", "tasks",
+                 "media", "onboarding", "rules", "settings", "steamKeyboard", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
+    from armadalive.keyboard import Keyboard
+
+    backends["shell"] = Backend({})
+    backends["panel"] = Panel()
+    backends["keyboard"] = Keyboard()
+    backends["keyboard"]._device = object()      # never a real one in a test
     for name, backend in backends.items():
         engine.rootContext().setContextProperty(name, backend)
     from armadalive.controls_layout import ControlsLayout
@@ -179,6 +224,8 @@ def exercise(case):
 
     controls = next(item for item in items(window.contentItem()) if item.property("label") == "Controls")
     if case == "presentation":
+        bar = [page["id"] for page in window.property("pages").toVariant()]
+        assert bar == ["now", "controls", "keyboard", "system"], bar      # Apps is switched off in this test
         loaded = next(item for item in items(window.contentItem()) if item.property("presentationActive") is True)
         artwork = backends["artwork"]
         assert backends["activity"].watched
@@ -195,6 +242,106 @@ def exercise(case):
         window.showNormal()
         assert loaded.property("presentationActive")
         assert artwork.requests[-1] == ("", True)
+    elif case == "steam":
+        steam = backends["steamKeyboard"]
+        assert steam.commands == [False], steam.commands        # an ordinary window on the desktop leaves Steam alone
+        window.setProperty("blanked", True)
+        steam.asked.emit()
+        assert window.property("page") == "keyboard" and not window.property("blanked")
+        wait_for(lambda: window.property("keyboardInView"))
+        assert steam.commands == [False, True], steam.commands
+        QTest.qWait(2700)
+        assert "aside" not in steam.commands
+        steam.closed.emit()                                     # back to the page and the dark screen from before
+        assert window.property("page") == "now" and window.property("blanked")
+        window.setProperty("blanked", False)
+        window.setProperty("page", "controls")
+        steam.asked.emit()
+        wait_for(lambda: window.property("keyboardInView"))
+        steam.asked.emit()                                      # another field: still the page from before
+        steam.closed.emit()
+        assert window.property("page") == "controls" and not window.property("blanked")
+        QTest.qWait(2700)
+        assert "aside" not in steam.commands                    # it was there, however short
+        steam.asked.emit()
+        window.setProperty("page", "system")                    # the user went elsewhere: stay there
+        window.setProperty("page", "keyboard")
+        steam.closed.emit()
+        assert window.property("page") == "keyboard"
+        window.setProperty("page", "controls")                  # the small keyboard of the bottom screen is up: only that one
+        backends["shell"].keyboardUp = True
+        steam.asked.emit()
+        QTest.qWait(900)
+        assert window.property("page") == "controls"
+        backends["shell"].keyboardUp = False                    # it is gone and Steam still waits
+        wait_for(lambda: window.property("keyboardInView"))
+        steam.closed.emit()
+        assert window.property("page") == "controls"
+        backends["shell"].keyboardUp = True
+        steam.asked.emit()
+        steam.closed.emit()                                     # Steam is done before the small one is
+        backends["shell"].keyboardUp = False
+        QTest.qWait(900)
+        assert window.property("page") == "controls"
+        from PySide6.QtCore import QPoint
+
+        maker = QQmlComponent(engine)                           # typing in a field: a touch beside it ends that, one on it does not
+        maker.setData(b"import QtQuick\nTextInput { property int taps: 0; x: 100; y: 100; z: 99; width: 200; height: 30\n"
+                      b"Item { parent: field.parent; z: 99; x: 100; y: 200; width: 200; height: 100; MouseArea { anchors.fill: parent; onClicked: field.taps++ } }\n"
+                      b"id: field }", QUrl())
+        field = maker.create()
+        assert field, maker.errorString()
+        field.setParentItem(window.contentItem())
+        finger = QTest.createTouchDevice()
+
+        def tap(x, y, dy=0):
+            QTest.touchEvent(window, finger).press(0, QPoint(x, y), window)
+            QTest.qWait(50)
+            assert field.hasActiveFocus()                       # not before the finger is up
+            if dy:
+                QTest.touchEvent(window, finger).move(0, QPoint(x, y + dy), window)
+                QTest.qWait(50)
+            QTest.touchEvent(window, finger).release(0, QPoint(x, y + dy), window)
+            QTest.qWait(50)
+
+        field.forceActiveFocus()
+        tap(150, 110)
+        assert field.hasActiveFocus()
+        tap(150, 250)
+        assert not field.hasActiveFocus() and field.property("taps") == 1, (field.hasActiveFocus(), field.property("taps"))       # and what was touched got the tap
+        field.forceActiveFocus()
+        tap(150, 450, -60)
+        assert not field.hasActiveFocus()
+        field.setParentItem(None)
+        field.deleteLater()
+        window.setProperty("page", "keyboard")
+        steam.asked.emit()                                      # opened by the user, not by Steam: it stays
+        steam.closed.emit()
+        assert window.property("page") == "keyboard"
+        window.setProperty("page", "system")
+        assert steam.commands[-1] is False
+        window.setProperty("askDemo", "helper")                 # the password prompt stays, and Steam gets its own keyboard
+        steam.asked.emit()
+        assert window.property("page") == "system"
+        QTest.qWait(2700)
+        assert steam.commands[-1] == "aside"
+        window.setProperty("askDemo", "")
+        panel = backends["panel"]                               # the bottom panel is dark: nothing here can be seen
+        panel.set(False)
+        steam.asked.emit()
+        QTest.qWait(300)
+        assert window.property("page") == "system"
+        window.setProperty("page", "keyboard")                  # not even this page holds Steam's keyboard back
+        QTest.qWait(100)
+        assert not window.property("keyboardInView") and steam.commands[-1] in (False, "aside"), steam.commands[-3:]
+        panel.set(True)                                         # lit again: as before
+        wait_for(lambda: window.property("keyboardInView"))
+        assert steam.commands[-1] is True
+        window.setProperty("page", "system")
+        backends["ui"].value["steamKeyboard"] = False
+        backends["ui"].changed.emit()
+        steam.asked.emit()
+        assert window.property("page") == "system"
     elif case == "touch":
         finger = QTest.createTouchDevice()
         window.setProperty("peek", False)
