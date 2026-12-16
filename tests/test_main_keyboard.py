@@ -16,13 +16,16 @@ class MainKeyboard(unittest.TestCase):
     def test_presentation_follows_visibility_and_blanking(self):
         self.exercise_cases("presentation")
 
+    def test_the_bar_stays_while_the_app_grid_is_shown(self):
+        self.exercise_cases("grid")
+
     def exercise_cases(self, *cases):
         for case in cases:
             with self.subTest(case=case):
                 result = subprocess.run(
                     [sys.executable, "-m", "tests.test_main_keyboard", case],
                     env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), capture_output=True,
-                    text=True, timeout=10,
+                    text=True, timeout=20,
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -217,6 +220,25 @@ def exercise(case):
         QTest.qWait(app.styleHints().mousePressAndHoldInterval() + 50)
         touch.release(0, point).commit()
         assert not window.property("blanked") and window.property("page") == "controls"
+    elif case == "grid":
+        now = backends["nowPlaying"]
+        window.setProperty("peek", False)
+        wait_for(lambda: not on_screen(controls))
+        now.value = dict(now.value, kind="idle")        # the game ends: the grid comes up, and the bar with it
+        now.changed.emit()
+        wait_for(lambda: on_screen(controls))
+        window.setProperty("page", "system")
+        window.setProperty("page", "now")
+        QTest.qWait(3300)
+        assert window.property("chrome") and on_screen(controls)
+        finger = QTest.createTouchDevice()
+        tap(finger, center(controls))
+        assert window.property("page") == "controls"
+        window.setProperty("page", "now")
+        now.value = dict(now.value, kind="game")        # a game has the screen to itself again
+        now.changed.emit()
+        QTest.qWait(3300)
+        assert not window.property("chrome")
     elif case == "chrome":
         window.setProperty("peek", False)
         wait_for(lambda: not on_screen(controls))
