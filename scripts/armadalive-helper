@@ -11,13 +11,17 @@
     charge-limit <50..100>
 
 Edits /etc/armada/power-profiles.conf (the override armada-powerd layers over the factory file) and asks the daemon
-to reload it. ARMADALIVE_ETC and ARMADALIVE_NO_RELOAD exist for tests.
+to reload it. ARMADALIVE_ETC, ARMADALIVE_NO_RELOAD and ARMADALIVE_RGB_ENV exist for tests.
 """
 import configparser, glob, os, re, subprocess, sys, tempfile
 
 ETC = os.environ.get("ARMADALIVE_ETC", "/etc/armada")
 CONFIG = f"{ETC}/power-profiles.conf"
 FACTORY = "/usr/share/armada/power-profiles.conf"
+# Armada's own units run armada-rgb through this wrapper, which loads the device environment first. Without it, armada-rgb
+# cannot tell which backlight belongs to the main screen on a two-screen device such as the Thor ("multiple backlight devices
+# found in /sys/class/backlight; set ARMADA_PRIMARY_BACKLIGHT"), so switching the LEDs on with linked brightness fails.
+RGB_ENV = os.environ.get("ARMADALIVE_RGB_ENV", "/usr/libexec/armada/armada-rgb-env")
 RELOAD_TIMEOUT = 8  # I leave time to report a failure before the app's 15-second sudo timeout.
 RELOAD_FAILED = 3
 PROFILES = ("eco", "balanced", "performance")
@@ -105,7 +109,8 @@ def op_rgb(args):
         die("enabled/link must be true or false")
     if not re.fullmatch(r"[0-9A-Fa-f]{6}", color):
         die("color must be RRGGBB")
-    cmd = ["armada-rgb", "set", "--enabled", enabled, "--color", color.upper(), "--link-brightness", link,
+    rgb = RGB_ENV if os.access(RGB_ENV, os.X_OK) else "armada-rgb"   # older images have no wrapper
+    cmd = [rgb, "set", "--enabled", enabled, "--color", color.upper(), "--link-brightness", link,
            "--brightness", str(number(brightness, 0, 100)), "--saturation", str(number(saturation, 0, 100)),
            "--max-brightness", str(number(maxb, 0, 100))]
     sys.exit(subprocess.run(cmd).returncode)
