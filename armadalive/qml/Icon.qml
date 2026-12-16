@@ -36,6 +36,9 @@ Canvas {
             rr(c, 4, 4, 6.5, 6.5, 1.6); rr(c, 13.5, 4, 6.5, 6.5, 1.6); rr(c, 4, 13.5, 6.5, 6.5, 1.6); rr(c, 13.5, 13.5, 6.5, 6.5, 1.6); break
         case "mode":        // two screens
             rr(c, 5, 3, 14, 8, 2); rr(c, 5, 13, 14, 8, 2); break
+        case "swap":        // two screens trading places
+            rr(c, 2.5, 3, 12, 7.5, 1.8); rr(c, 2.5, 13.5, 12, 7.5, 1.8)
+            ln(c, 18, 4, 18, 20); ln(c, 18, 4, 15.8, 6.4); ln(c, 18, 4, 20.2, 6.4); ln(c, 18, 20, 15.8, 17.6); ln(c, 18, 20, 20.2, 17.6); break
         case "gear":
             ci(c, 12, 12, 3); ci(c, 12, 12, 7)
             for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ln(c, 12 + 7 * Math.cos(a), 12 + 7 * Math.sin(a), 12 + 9.8 * Math.cos(a), 12 + 9.8 * Math.sin(a)) }
