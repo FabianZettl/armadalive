@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Swap screens**: a tile on the System page trades the two screens while everything keeps running, e.g. a film on the large top screen and the game on the bottom one. Not for apps that use both screens. Needs a gamescope that supports it; without one the tile is hidden.
+
 ## 1.2.1
 
 - **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.

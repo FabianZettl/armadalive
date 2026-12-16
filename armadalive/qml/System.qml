@@ -30,6 +30,7 @@ Item {
         { id: "rules", icon: "star", label: Tr.t("Rules"), on: rl.rules.some(r => r.key === rl.gameKey || r.key === rl.systemKey), act: () => { Nav.go = "rules" } },
         { id: "graphs", icon: "graph", label: Tr.t("Graphs"), on: false, act: () => { Nav.go = "graphs" } },
         { id: "prefs", icon: "gear", label: Tr.t("Settings"), on: false, act: () => { Nav.go = "prefs" } },
+        { id: "swap", icon: "swap", label: Tr.t("Swap screens"), on: screenSwap.swapped, act: () => screenSwap.toggle() },
         { id: "clean", icon: "clean", label: Tr.t("Clear RAM"), on: false, act: () => { if (cfg.helper) settings.dropCaches() } },
         { id: "framegen", icon: "perf", label: Tr.t("Frame gen"), on: cc.framegen === true, act: () => controls.toggleFrameGen() },
         { id: "tailscale", icon: "vpn", label: "Tailscale", on: (cc.tailscale || ({})).state === "on", act: () => controls.toggleTailscale() },
@@ -44,7 +45,8 @@ Item {
         { id: "steam", icon: ss.exists ? "done" : "add", label: ss.exists ? Tr.t("In Steam") : Tr.t("Add to Steam"), on: ss.exists === true, act: () => steamShortcuts.add() }
     ]
     readonly property var rawTiles: allTiles.filter(t => (t.id !== "tailscale" || (cc.tailscale || ({})).state !== "missing")
-                                                         && (t.id !== "led" || cfg.rgbSupported !== false))
+                                                         && (t.id !== "led" || cfg.rgbSupported !== false)
+                                                         && (t.id !== "swap" || screenSwap.available))
     // the tiles in the order the user chose (Tiles keeps it); a long press on a tile starts moving, a tap on a second one swaps
     readonly property var tiles: { tileStore.order; return tileStore.arrange(rawTiles.map(t => t.id)).map(id => rawTiles.find(t => t.id === id)) }
     readonly property int pageCount: Math.ceil(tiles.length / 8)

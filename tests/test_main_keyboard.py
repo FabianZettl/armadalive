@@ -160,6 +160,7 @@ def exercise(case):
         backends[name] = Backend({})
     backends["shell"] = Shell()
     backends["outerLayer"] = OuterLayer()
+    backends["screenSwap"] = Backend({})
     for name, backend in backends.items():
         engine.rootContext().setContextProperty(name, backend)
     from armadalive.controls_layout import ControlsLayout

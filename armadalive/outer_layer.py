@@ -81,7 +81,7 @@ class OuterLayer(QObject):
         self._runtime = runtime or os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
         self._display, self._plasma = "", 0
         self._app = self._in_front = self._lifted = False
-        self._shown = (False, False)
+        self._shown = (False, False, False)
         self._commands = Commands(self, ("role",))
         self._commands.completed.connect(self._settled)
         self._poller = Poller(self, self._read, self._apply, poll)
@@ -107,7 +107,7 @@ class OuterLayer(QObject):
         self._publish()
 
     def _publish(self):
-        shown = self.covered, self.lifted
+        shown = self.covered, self.lifted, self._app
         if shown != self._shown:
             self._shown = shown
             self.changed.emit()
@@ -121,6 +121,11 @@ class OuterLayer(QObject):
     def lifted(self):
         """Plasma, and ArmadaLive in it, is shown over an app (or is about to be)."""
         return bool(self._commands.target("role", self._lifted))
+
+    @Property(bool, notify=changed)
+    def app(self):
+        """An app has a window of its own next to Plasma, in front or not."""
+        return self._app
 
     @Property(bool, notify=changed)
     def covered(self):

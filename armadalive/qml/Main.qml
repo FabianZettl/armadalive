@@ -391,6 +391,15 @@ Window {
             toast.show(Tr.t("App layout could not be saved") + (detail ? ": " + detail : ""), true)
         }
     }
+    Connections {
+        target: screenSwap
+        function onNotice(code) {
+            const text = ({ dual: Tr.t("This app needs both screens as they are"), restored: Tr.t("Screens back to normal for this app"),
+                            external: Tr.t("Not with an external display"), reverted: Tr.t("Swap undone: a screen did not come up"),
+                            failed: Tr.t("The screens could not be swapped") })[code]
+            toast.show(text, code !== "restored")
+        }
+    }
     // short messages from the app: something was done (accent colour) or went wrong (red)
     Connections {
         target: steamShortcuts
