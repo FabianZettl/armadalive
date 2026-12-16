@@ -7,6 +7,7 @@ from .poller import Poller
 from . import steamlib
 
 ES = os.path.expanduser(os.environ.get("ARMADALIVE_ESDE_DIR", "~/ES-DE"))
+CARD_ROMS = "/run/media/armada/EXT/Emulation/roms"
 MEDIA, GAMELISTS = ES + "/downloaded_media", ES + "/gamelists"
 CHEAT_DIRS = [os.path.expanduser(p) for p in (
     "~/.var/app/org.libretro.RetroArch/config/retroarch/cheats", "~/.config/retroarch/cheats")]
@@ -218,12 +219,16 @@ def read_cheats(path):
 
 
 def _rom_dir():
+    """ES-DE's ROM directory: its setting, else ~/ROMs like ES-DE itself; the folder on the card only where there is no ~/ROMs."""
     try:
         with open(ES + "/settings/es_settings.xml", encoding="utf-8") as settings:
             value = re.search(r'name="ROMDirectory" value="([^"]*)"', settings.read()).group(1)
     except (OSError, AttributeError):
         value = ""
-    return os.path.expanduser(value or "/run/media/armada/EXT/Emulation/roms").rstrip("/")
+    if not value:
+        home = os.path.expanduser("~/ROMs")
+        return CARD_ROMS if not os.path.isdir(home) and os.path.isdir(CARD_ROMS) else home
+    return os.path.expanduser(value).rstrip("/")
 
 def _custom_folders(root, definitions):
     return [(_system_folder(system, root, definition), system, frozenset(definition.get("extensions", ())))
