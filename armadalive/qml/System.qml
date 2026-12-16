@@ -16,6 +16,7 @@ Item {
     readonly property var curves: cfg.curves || []
     readonly property var curve: prof ? curves.find(c => c.id === prof.fanCurve) : undefined
     property int qsPage: 0
+    onPageCountChanged: qsPage = Math.max(0, Math.min(qsPage, pageCount - 1))
 
     // the order a fresh install shows: the first page is Performance, Fan, Stick LEDs, Brightness, Wi-Fi, Rules, Graphs, Settings
     readonly property var allTiles: [
@@ -114,32 +115,60 @@ Item {
         DragHandler {
             target: null
             yAxis.enabled: false
+            onActiveTranslationChanged: if (active) { pages.glide = false; pages.pull = activeTranslation.x }
             onActiveChanged: {
                 if (active) return
+                pages.glide = true      // first: letting go is what starts the animation
                 const dx = centroid.position.x - centroid.pressPosition.x
                 if (dx < -40 && page.qsPage < page.pageCount - 1) page.qsPage++
                 else if (dx > 40 && page.qsPage > 0) page.qsPage--
+                pages.pull = 0
             }
         }
-        Grid {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 * page.u }
-            columns: 4
-            columnSpacing: 0
-            rowSpacing: 4 * page.u
-            Repeater {
-                model: 8
-                delegate: CircleButton {
-                    readonly property var tile: page.tiles[page.qsPage * 8 + index]
-                    width: (qs.width - 12 * page.u) / 4
-                    height: (qs.height - 36 * page.u) / 2
-                    size: Math.min(width * 0.62, height * 0.52)
-                    visible: tile !== undefined
-                    icon: tile ? tile.icon : ""
-                    label: tile ? tile.label : ""
-                    on: tile ? tile.on : false
-                    marked: page.editing && tile !== undefined && page.picked === tile.id
-                    onClicked: page.editing ? page.tap(tile.id) : tile.act()
-                    onHeld: { page.editing = true; page.picked = tile.id }
+        // all pages side by side: they follow the finger and glide to the nearest one when it lets go
+        Item {
+            anchors.fill: parent
+            clip: true
+            Row {
+                id: pages
+                objectName: "tilePages"
+                property real pull: 0           // how far the finger has moved them
+                property bool glide: true
+                readonly property bool atEnd: (pull > 0 && page.qsPage === 0) || (pull < 0 && page.qsPage >= page.pageCount - 1)
+                x: -page.qsPage * qs.width + (atEnd ? pull * 0.25 : pull)
+                y: 10 * page.u
+                Behavior on x { enabled: pages.glide; NumberAnimation { duration: Theme.dur(260); easing.type: Theme.ease; easing.overshoot: Theme.overshoot } }
+                Repeater {
+                    model: page.pageCount
+                    delegate: Item {
+                        id: sheet
+                        readonly property int number: index
+                        width: qs.width
+                        height: qs.height - pages.y
+                        Grid {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: Math.abs(sheet.x + pages.x) < qs.width     // out of sight: not reachable with the keyboard either
+                            columns: 4
+                            columnSpacing: 0
+                            rowSpacing: 4 * page.u
+                            Repeater {
+                                model: 8
+                                delegate: CircleButton {
+                                    readonly property var tile: page.tiles[sheet.number * 8 + index]
+                                    width: (qs.width - 12 * page.u) / 4
+                                    height: (qs.height - 36 * page.u) / 2
+                                    size: Math.min(width * 0.62, height * 0.52)
+                                    visible: tile !== undefined
+                                    icon: tile ? tile.icon : ""
+                                    label: tile ? tile.label : ""
+                                    on: tile ? tile.on : false
+                                    marked: page.editing && tile !== undefined && page.picked === tile.id
+                                    onClicked: page.editing ? page.tap(tile.id) : tile.act()
+                                    onHeld: { page.editing = true; page.picked = tile.id }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

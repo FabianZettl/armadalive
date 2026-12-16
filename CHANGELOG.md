@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Swap screens**: a tile on the System page trades the two screens while everything keeps running, e.g. a film on the large top screen and the game on the bottom one. Not for apps that use both screens. Needs a gamescope that supports it; without one the tile is hidden.
+- **The tile pages on System slide**: they follow the finger and glide into place instead of changing at once.
 
 ## 1.2.1
 
