@@ -5,7 +5,7 @@ ones inside the AppImage, replaced by the user's `custom_systems`) and its find 
 import glob, os, re, shlex, shutil, subprocess, tempfile
 import xml.etree.ElementTree as ET
 
-from .nowplaying import ES, GAMELISTS, MEDIA, _gamelist, _rom_dir, rom_key, rom_relative, _file_stamp, _proof_stamp
+from .nowplaying import ES, GAMELISTS, media_dir, _gamelist, _rom_dir, rom_key, rom_relative, _file_stamp, _proof_stamp
 from functools import lru_cache
 
 APPIMAGE = os.path.expanduser("~/Applications/ES-DE.AppImage")
@@ -156,9 +156,9 @@ def _alternative(system, rom, folder):
 
 def _cover_index(system):
     """Index each media directory once, preserving type and filename preference."""
-    covers = {}
+    covers, media = {}, media_dir()
     for kind in COVERS:
-        base = os.path.join(MEDIA, system, kind)
+        base = os.path.join(media, system, kind)
 
         def visit(relative=""):
             directory = os.path.join(base, relative) if relative else base
@@ -222,6 +222,19 @@ def rom_files(folder, extensions, *, onerror=None, stems=None, versions=None, pr
             if ((proof or not filename.startswith(".")) and (extensions is None or extension.lower() in extensions)
                     and (stems is None or stem in stems)):
                 yield os.path.relpath(os.path.join(here, filename), folder)
+
+
+def has_games():
+    """Whether ES-DE has any game to scrape; also true when its system definitions are not known yet."""
+    if not os.path.exists(CACHE + "/es_systems.xml"):
+        return True
+    # without a ROM directory in its settings ES-DE looks in ~/ROMs
+    roots = {_rom_dir(), os.path.expanduser("~/ROMs")}
+    for name, s in cached_systems(ES).items():
+        for folder in {os.path.abspath(system_folder(name, root, s)) for root in roots}:
+            if os.path.isdir(folder) and next(rom_files(folder, s["extensions"]), None):
+                return True
+    return False
 
 
 def games(definitions=None):

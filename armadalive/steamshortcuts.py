@@ -5,7 +5,7 @@ from PySide6.QtCore import Property, QBuffer, QIODevice, QObject, QTimer, Qt, Si
 from PySide6.QtGui import QImage
 from shiboken6 import isValid
 
-from .nowplaying import ES, MEDIA
+from .nowplaying import ES, media_dir
 from .steamlib import _vdf_map
 from .steamui import eval_js
 
@@ -92,7 +92,8 @@ def _encode(image, width, height, fmt):
 def artwork(system, path):
     """[type, base64, extension] for what ES-DE has: 0 portrait cover, 1 hero, 2 logo, 3 wide image (Steam's asset types)."""
     base = glob.escape(os.path.splitext(os.path.basename(path))[0])
-    first = lambda kind: next(iter(sorted(glob.glob(f"{glob.escape(MEDIA)}/{glob.escape(system)}/{kind}/{base}.*"))), "")
+    media = glob.escape(media_dir())
+    first = lambda kind: next(iter(sorted(glob.glob(f"{media}/{glob.escape(system)}/{kind}/{base}.*"))), "")
     art = []
     for kind, outputs in (
         ("covers", ((0, 600, 900, "JPG", "jpg"),)),

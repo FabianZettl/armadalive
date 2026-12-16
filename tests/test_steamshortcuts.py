@@ -7,7 +7,7 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 
-from armadalive import steamshortcuts as ss, steamui
+from armadalive import nowplaying, steamshortcuts as ss, steamui
 
 ROM = "/run/media/armada/EXT/Emulation/roms/nes/Super Mario Bros. 3 (Europe).zip"
 LOG = f"""Oct 29 16:07:09 Info:   Launching game "Super Mario Bros. 3" from system "nes"...
@@ -56,12 +56,12 @@ class Artwork(unittest.TestCase):
                 img = QImage(40, 20, QImage.Format.Format_RGB32)
                 img.fill(QColor("#336699"))
                 img.save(f"{d}/nes/{kind}/Super Mario Bros. 3 (Europe).{ext}")
-            with mock.patch.object(ss, "MEDIA", d), mock.patch.object(ss, "QImage", wraps=QImage) as decode:
+            with mock.patch.object(nowplaying, "MEDIA", d), mock.patch.object(ss, "QImage", wraps=QImage) as decode:
                 art = ss.artwork("nes", ROM)
             self.assertEqual(sum("/fanart/" in args[0] for args, _ in decode.call_args_list), 1)
             self.assertEqual(sorted(a[0] for a in art), [0, 1, 2, 3])
             self.assertTrue(all(a[1] for a in art))
-            with mock.patch.object(ss, "MEDIA", "/nonexistent"):
+            with mock.patch.object(nowplaying, "MEDIA", "/nonexistent"):
                 self.assertEqual(ss.artwork("nes", ROM), [])
 
 

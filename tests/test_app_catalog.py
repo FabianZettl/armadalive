@@ -13,7 +13,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QImage
 
 from tests.common import delete_qobject, wait_for
-from armadalive import apps, backup, persistence, steamshortcuts
+from armadalive import apps, backup, nowplaying, persistence, steamshortcuts
 
 
 class ChildEnvironment(unittest.TestCase):
@@ -320,7 +320,7 @@ class Catalog(unittest.TestCase):
                 mock.patch.object(apps.esdelib, "command", return_value=["/usr/bin/emu", rom["rom"]]), \
                 mock.patch.object(apps.steamlib, "games", return_value=[]), \
                 mock.patch.object(steamshortcuts, "SHORTCUTS", str(self.config.parent / "missing.vdf")), \
-                mock.patch.object(steamshortcuts, "MEDIA", str(self.config.parent)), \
+                mock.patch.object(nowplaying, "MEDIA", str(self.config.parent)), \
                 mock.patch.object(steamshortcuts, "artwork", gated_artwork), \
                 mock.patch.object(steamshortcuts, "eval_js", dispatch), \
                 self.backend() as backend:

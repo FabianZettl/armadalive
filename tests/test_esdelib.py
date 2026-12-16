@@ -4,7 +4,7 @@ from unittest import mock
 
 from tests.common import app, touch  # noqa: F401
 
-from armadalive import esdelib
+from armadalive import esdelib, nowplaying
 
 
 class Command(unittest.TestCase):
@@ -98,7 +98,7 @@ class Games(unittest.TestCase):
             definitions = {"snes": dict(fullname="SNES", extensions={".sfc"})}
             with mock.patch.object(esdelib, "systems", return_value=definitions), \
                     mock.patch.object(esdelib, "_rom_dir", return_value=str(roms.parent)), \
-                    mock.patch.object(esdelib, "MEDIA", str(media.parent)), \
+                    mock.patch.object(nowplaying, "MEDIA", str(media.parent)), \
                     mock.patch.object(os, "listdir", wraps=os.listdir) as listdir:
                 games = esdelib.games()["snes"]
             self.assertEqual(listdir.call_args_list, [mock.call(str(media / kind)) for kind in esdelib.COVERS])
