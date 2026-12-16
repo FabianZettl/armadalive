@@ -442,5 +442,25 @@ class Settings(QObject):
     @Slot(bool, str, int)
     def setRgb(self, enabled, color, brightness):
         rgb = self._data.get("rgb", {})
+        self._rgb(enabled, color, brightness, bool(rgb.get("linkBrightness")), rgb.get("maxBrightness", 50))
+
+    @Slot(int)
+    def setRgbLevel(self, level):
+        """The LED brightness slider. With "follow screen brightness" on, Armada ignores `brightness` and scales the LEDs up
+        to `maxBrightness` with the screen, so that is the value the slider has to change."""
+        rgb = self._data.get("rgb", {})
+        if rgb.get("linkBrightness"):
+            self._rgb(True, rgb.get("color", "FFFFFF"), min(rgb.get("brightness", 25), level), True, level)
+        else:
+            self._rgb(True, rgb.get("color", "FFFFFF"), level, False, max(rgb.get("maxBrightness", 50), level))
+
+    @Slot(bool)
+    def setRgbLink(self, link):
+        rgb = self._data.get("rgb", {})
+        self._rgb(rgb.get("enabled", True), rgb.get("color", "FFFFFF"), rgb.get("brightness", 25), link,
+                  rgb.get("maxBrightness", 50))
+
+    def _rgb(self, enabled, color, brightness, link, max_brightness):
+        rgb = self._data.get("rgb", {})
         self._enqueue("direct", ("rgb", "true" if enabled else "false", color, brightness, rgb.get("saturation", 100),
-                                 "true" if rgb.get("linkBrightness") else "false", rgb.get("maxBrightness", 50)))
+                                 "true" if link else "false", max_brightness))
