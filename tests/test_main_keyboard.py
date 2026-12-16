@@ -26,6 +26,9 @@ class MainKeyboard(unittest.TestCase):
     def test_ayn_press_brings_a_dark_bottom_panel_back_first(self):
         self.exercise_cases("ayn")
 
+    def test_ayn_press_comes_up_over_a_dual_screen_app(self):
+        self.exercise_cases("dualscreen")
+
     def exercise_cases(self, *cases):
         for case in cases:
             with self.subTest(case=case):
@@ -166,6 +169,31 @@ def exercise(case):
             self.asked += 1
             return self.dark
 
+    class OuterLayer(QObject):
+        changed = Signal()
+        state = (False, False)          # covered, lifted
+
+        @Property(bool, notify=changed)
+        def covered(self):
+            return self.state[0]
+
+        @Property(bool, notify=changed)
+        def lifted(self):
+            return self.state[1]
+
+        def set(self, covered, lifted):
+            self.state = covered, lifted
+            self.changed.emit()
+
+        @Slot()
+        def lift(self):
+            if self.covered:
+                self.set(False, True)
+
+        @Slot()
+        def drop(self):
+            self.set(True, False)
+
     class Shell(Backend):
         @Slot(result=bool)
         def hasKwin(self):
@@ -207,6 +235,7 @@ def exercise(case):
     backends["keyboard"] = Keyboard()
     backends["keyboard"]._device = object()      # never a real one in a test
     backends["bottomScreen"] = BottomScreen()
+    backends["outerLayer"] = OuterLayer()
     for name, backend in backends.items():
         engine.rootContext().setContextProperty(name, backend)
     from armadalive.controls_layout import ControlsLayout
@@ -279,6 +308,20 @@ def exercise(case):
         ayn.pressed.emit()
         QTest.qWait(50)
         assert bottom.asked == 2 and window.visibility() != window.Visibility.Minimized
+    elif case == "dualscreen":
+        ayn, outer = backends["ayn"], backends["outerLayer"]
+        outer.set(True, False)                  # a dual-screen app covers Plasma: the press comes up over it, the next one goes back
+        assert not window.property("presentationActive")
+        ayn.pressed.emit()
+        ayn.released.emit()
+        assert outer.lifted and window.property("presentationActive")
+        window.setProperty("pressWasFront", True)       # what a press in front sets; this test has no KWin
+        ayn.released.emit()
+        assert outer.covered and window.visibility() != window.Visibility.Minimized, "the app shows again; the window stays for next time"
+        outer.set(False, False)                 # no such app: the window itself goes away
+        window.setProperty("pressWasFront", True)
+        ayn.released.emit()
+        assert window.visibility() == window.Visibility.Minimized
     elif case == "presentation":
         bar = [page["id"] for page in window.property("pages").toVariant()]
         assert bar == ["now", "controls", "keyboard", "system"], bar      # Apps is switched off in this test
