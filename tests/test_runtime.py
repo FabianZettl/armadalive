@@ -312,7 +312,7 @@ class Runtime(unittest.TestCase):
 
         def checks():
             reads.append(threading.get_ident())
-            return True, True, True, False
+            return True, True, "ok", False
 
         with mock.patch.object(health, "_checks", side_effect=checks), runtime_object(health.Health(Steam())) as obj:
             self.assertTrue(wait_for(lambda: bool(obj.checks)))

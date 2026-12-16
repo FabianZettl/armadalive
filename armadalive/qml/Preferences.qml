@@ -259,10 +259,16 @@ Item {
                     spacing: 2
                     Row {
                         spacing: 10
-                        Rectangle { width: 12; height: 12; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: modelData.ok ? Theme.accent : Theme.hot }
-                        Text { color: Theme.text; font.pixelSize: 15; text: ({ hooks: Tr.t("ES-DE hooks"), events: Tr.t("ES-DE event scripts"), media: Tr.t("ES-DE media"), steam: Tr.t("Steam Big Picture link"), gamescope: Tr.t("FPS source") })[modelData.id] }
+                        Rectangle { width: 12; height: 12; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: modelData.ok ? Theme.accent : modelData.optional === true ? Theme.warm : Theme.hot }
+                        Text { color: Theme.text; font.pixelSize: 15; text: ({ hooks: Tr.t("ES-DE hooks"), events: Tr.t("ES-DE event scripts"), media: Tr.t("Game artwork (optional)"), steam: Tr.t("Steam Big Picture link"), gamescope: Tr.t("FPS source") })[modelData.id] }
                     }
                     Text { visible: !modelData.ok; x: 22; width: parent.width - 22; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: Tr.t(modelData.hint) }
+                    PillButton {
+                        x: 22
+                        visible: !modelData.ok && onboarding.esdeFound && (modelData.id === "media" || modelData.id === "events")
+                        label: Tr.t("Open ES-DE")
+                        onClicked: onboarding.openEsde()
+                    }
                 }
             }
         }
