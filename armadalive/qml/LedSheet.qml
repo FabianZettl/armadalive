@@ -27,10 +27,19 @@ Sheet {
         current: page.rgb.enabled === false ? "off" : "on"
         onPicked: key => { if (page.helper) settings.setRgb(key === "on", page.ledColor, page.rgb.brightness === undefined ? 25 : page.rgb.brightness) }
     }
+    // "Follow screen brightness": Armada scales the LEDs with the top screen, up to the slider's value
+    readonly property bool linked: page.rgb.linkBrightness === true
+    Chips {
+        width: parent.width
+        model: [{ key: "follow", label: Tr.t("Follow screen") }, { key: "fixed", label: Tr.t("Fixed") }]
+        current: page.linked ? "follow" : "fixed"
+        onPicked: key => { if (page.helper) settings.setRgbLink(key === "follow") }
+    }
     BarSlider {
-        width: parent.width; bar: page.bar; icon: "led"; label: Tr.t("Brightness")
-        value: (page.rgb.brightness || 0) / 100
-        onCommitted: v => { if (page.helper) settings.setRgb(true, page.ledColor, Math.round(v * 100)) }
+        width: parent.width; bar: page.bar; icon: "led"
+        label: page.linked ? Tr.t("Max brightness") : Tr.t("Brightness")
+        value: ((page.linked ? page.rgb.maxBrightness : page.rgb.brightness) || 0) / 100
+        onCommitted: v => { if (page.helper) settings.setRgbLevel(Math.round(v * 100)) }
     }
     // the rainbow: touch or drag to pick a hue, the colour is sent when the finger lifts
     Item {
@@ -67,6 +76,7 @@ Sheet {
         }
         MouseArea {
             anchors.fill: parent
+            preventStealing: true
             function set(mx) { hue.pos = Math.max(0, Math.min(1, (mx - 24) / (ramp.width - 48))) }
             onPressed: mouse => { Gesture.hold(true); set(mouse.x) }
             onPositionChanged: mouse => set(mouse.x)

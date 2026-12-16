@@ -64,6 +64,7 @@ Item {
             }
         }
         MouseArea {
+            preventStealing: true   // the Tuning page scrolls: dragging a point up or down must not scroll it
             anchors.fill: parent
             onPressed: mouse => {
                 Gesture.hold(true)
