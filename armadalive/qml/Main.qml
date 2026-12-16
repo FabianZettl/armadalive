@@ -91,6 +91,11 @@ Window {
     onVisibilityChanged: if (win.visible && win.visibility !== Window.FullScreen && win.visibility !== Window.Hidden && win.visibility !== Window.Minimized) Qt.callLater(applyVisibility)
     onActiveChanged: if (active) applyVisibility()
     Timer { interval: 3000; running: win.presentationActive; repeat: true; onTriggered: if (win.visibility === Window.Windowed || win.visibility === Window.Maximized) win.applyVisibility() }
+    // Fullscreen, but kept between Plasma's bars (see fill_screen in shell.py): ask for the rest. A few times only, in case the session has its reasons
+    property int fillTries: 0
+    readonly property bool tooShort: presentationActive && !windowed && visibility === Window.FullScreen && height < Screen.height - 4
+    onTooShortChanged: fillTries = 0
+    Timer { interval: 1000; running: win.tooShort && win.fillTries < 5; repeat: true; onTriggered: { win.fillTries++; shell.fill() } }
     function go(id) { page = id; if (home) hideChrome.restart() }
     function step(delta) {
         const i = pages.findIndex(p => p.id === section), j = i + delta
