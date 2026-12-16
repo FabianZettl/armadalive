@@ -135,6 +135,18 @@ def exercise(case):
         def run(self, action, password):
             self.commands.append((action, password))
 
+    class Panel(QObject):
+        changed = Signal()
+        lit = True
+
+        @Property(bool, notify=changed)
+        def on(self):
+            return self.lit
+
+        def set(self, on):
+            self.lit = on
+            self.changed.emit()
+
     app = QGuiApplication(["armadalive", "--windowed"])
     engine = QQmlEngine()
     backends = {
@@ -151,6 +163,7 @@ def exercise(case):
     from armadalive.keyboard import Keyboard
 
     backends["shell"] = Backend({})
+    backends["panel"] = Panel()
     backends["keyboard"] = Keyboard()
     backends["keyboard"]._device = object()      # never a real one in a test
     for name, backend in backends.items():
@@ -313,6 +326,18 @@ def exercise(case):
         QTest.qWait(2700)
         assert steam.commands[-1] == "aside"
         window.setProperty("askDemo", "")
+        panel = backends["panel"]                               # the bottom panel is dark: nothing here can be seen
+        panel.set(False)
+        steam.asked.emit()
+        QTest.qWait(300)
+        assert window.property("page") == "system"
+        window.setProperty("page", "keyboard")                  # not even this page holds Steam's keyboard back
+        QTest.qWait(100)
+        assert not window.property("keyboardInView") and steam.commands[-1] in (False, "aside"), steam.commands[-3:]
+        panel.set(True)                                         # lit again: as before
+        wait_for(lambda: window.property("keyboardInView"))
+        assert steam.commands[-1] is True
+        window.setProperty("page", "system")
         backends["ui"].value["steamKeyboard"] = False
         backends["ui"].changed.emit()
         steam.asked.emit()

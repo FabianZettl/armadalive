@@ -212,7 +212,7 @@ Window {
     property bool steamWaits: false
     function openForSteam() {
         steamWaits = false
-        if (keyboardInView || ui.state.steamKeyboard === false) return
+        if (keyboardInView || ui.state.steamKeyboard === false || !panel.on) return
         tookOver.restart()          // first: the page can be in view at once, which stops it
         if (passwordOpen || onboardingOverlay.visible) return
         const before = { page: current.id, blanked: blanked, behind: !active || visibility === Window.Minimized }
@@ -231,8 +231,9 @@ Window {
     Timer { id: lookAgain; interval: 700; onTriggered: if (win.steamWaits) shell.checkKeyboard() }
     property var beforeKeyboard: null       // while the page is open because of Steam: the page and the state of the screen before
     onPageChanged: beforeKeyboard = null
-    readonly property bool keyboardInView: current.id === "keyboard" && presentationActive && active
-    readonly property bool steamKeyboardHeld: keyboardInView || (!windowed && ui.state.steamKeyboard !== false)
+    // The bottom panel itself can be dark (its compositor lost it): then nothing here can be seen, and Steam's own keyboard is needed
+    readonly property bool keyboardInView: current.id === "keyboard" && presentationActive && active && panel.on
+    readonly property bool steamKeyboardHeld: panel.on && (keyboardInView || (!windowed && ui.state.steamKeyboard !== false))
     onKeyboardInViewChanged: if (keyboardInView) tookOver.stop()       // it came up; the user may be done with it before the time is over
     onSteamKeyboardHeldChanged: steamKeyboard.setBlocked(steamKeyboardHeld)
     Connections {
