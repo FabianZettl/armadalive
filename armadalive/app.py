@@ -16,6 +16,7 @@ from . import steamlib
 from .ayn import AynButton
 from .backup import Backup, recover_restore
 from .battery import Battery
+from .bottom_screen import BottomScreen
 from .closer import Closer
 from .gamepad import Pad
 from .ludo import LudoSync
@@ -107,6 +108,7 @@ def main():
                     health=Health(steamui), rules=rules, tileStore=tiles,
                     battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
     pad = backends["pad"] = Pad()   # must stay referenced, like the rest
+    backends["bottomScreen"] = BottomScreen()
     backends["closer"] = Closer(pad, gamescope, now, backends["ui"])
     backends["thermal"] = Thermal(monitor, backends["ui"])
     backends["rules"].history = history

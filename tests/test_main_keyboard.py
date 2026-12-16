@@ -16,6 +16,9 @@ class MainKeyboard(unittest.TestCase):
     def test_presentation_follows_visibility_and_blanking(self):
         self.exercise_cases("presentation")
 
+    def test_ayn_press_brings_a_dark_bottom_panel_back_first(self):
+        self.exercise_cases("ayn")
+
     def exercise_cases(self, *cases):
         for case in cases:
             with self.subTest(case=case):
@@ -108,6 +111,24 @@ def exercise(case):
         def run(self, action, password):
             self.commands.append((action, password))
 
+    class BottomScreen(QObject):
+        dark = False
+        asked = 0
+
+        @Slot(result=bool)
+        def recover(self):
+            self.asked += 1
+            return self.dark
+
+    class Shell(QObject):
+        @Slot(result=bool)
+        def hasKwin(self):
+            return False
+
+        @Slot()
+        def activate(self):
+            pass
+
     app = QGuiApplication(["armadalive", "--windowed"])
     engine = QQmlEngine()
     backends = {
@@ -121,6 +142,8 @@ def exercise(case):
                  "media", "onboarding", "rules", "settings", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
+    backends["bottomScreen"] = BottomScreen()
+    backends.setdefault("shell", Shell())
     for name, backend in backends.items():
         engine.rootContext().setContextProperty(name, backend)
     from armadalive.controls_layout import ControlsLayout
@@ -178,7 +201,22 @@ def exercise(case):
         touch.release(0, end).commit()
 
     controls = next(item for item in items(window.contentItem()) if item.property("label") == "Controls")
-    if case == "presentation":
+    if case == "ayn":
+        ayn, bottom = backends["ayn"], backends["bottomScreen"]
+        bottom.dark = True                      # the panel is dark: the press only brings it back
+        window.showMinimized()
+        QTest.qWait(50)
+        ayn.pressed.emit()
+        ayn.longPressed.emit()                  # and holding on does not turn this app's screen off either
+        ayn.released.emit()
+        QTest.qWait(50)
+        assert bottom.asked == 1
+        assert window.visibility() == window.Visibility.Minimized and not window.property("blanked")
+        bottom.dark = False                     # lit: the press does what it always did
+        ayn.pressed.emit()
+        QTest.qWait(50)
+        assert bottom.asked == 2 and window.visibility() != window.Visibility.Minimized
+    elif case == "presentation":
         loaded = next(item for item in items(window.contentItem()) if item.property("presentationActive") is True)
         artwork = backends["artwork"]
         assert backends["activity"].watched
