@@ -57,6 +57,30 @@ class Helper(unittest.TestCase):
         self.assertIn("did not accept the limit", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 
+    def fake_command(self, path, log):
+        path.write_text(f'#!/bin/sh\necho "$0 $*" >> "{log}"\n', encoding="utf-8")
+        path.chmod(0o755)
+
+    def test_rgb_goes_through_armadas_device_environment(self):
+        """armada-rgb alone cannot pick the main backlight on a two-screen device; Armada's wrapper sets it up first."""
+        log = Path(self.etc, "calls")
+        wrapper = Path(self.etc, "armada-rgb-env")
+        self.fake_command(wrapper, log)
+        self.fake_command(self.commands / "armada-rgb", log)
+        self.env["ARMADALIVE_RGB_ENV"] = str(wrapper)
+        r = self.run_helper("rgb", "true", "ff2a00", "22", "100", "true", "62")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(log.read_text().split(), [str(wrapper), "set", "--enabled", "true", "--color", "FF2A00",
+                         "--link-brightness", "true", "--brightness", "22", "--saturation", "100", "--max-brightness", "62"])
+
+    def test_rgb_without_the_wrapper_calls_armada_rgb(self):
+        log = Path(self.etc, "calls")
+        self.fake_command(self.commands / "armada-rgb", log)
+        self.env["ARMADALIVE_RGB_ENV"] = str(Path(self.etc, "missing"))
+        r = self.run_helper("rgb", "false", "FF2A00", "22", "100", "true", "62")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(log.read_text().split()[:2], [str(self.commands / "armada-rgb"), "set"])
+
     def test_charge_limit_and_wifi_saver_values_are_checked(self):
         for args in (("charge-limit", "49"), ("charge-limit", "101"), ("charge-limit", "x"), ("wifi-powersave", "maybe"), ("wifi-powersave",)):
             self.assertEqual(self.run_helper(*args).returncode, 2, args)
