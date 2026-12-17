@@ -36,7 +36,7 @@
       return {active: false, reason: "Steam keyboard manager unavailable"};
     state = {
       owner: request.owner, active: true, expires: 0, timer: null,
-      entries: [], windows: 0, seen: new WeakSet(), blocked: 0, errors: 0, waiters: [], last: null,
+      entries: [], wins: [], windows: 0, seen: new WeakSet(), blocked: 0, errors: 0, waiters: [], last: null,
       changes: 0, open: false, enter: false, box: null,
       asked(manager, again) {
         this.blocked++;
@@ -44,6 +44,7 @@
         this.open = true;
         this.enter = !!manager?.m_bDismissOnEnter;
         if (again) this.last = again;
+        this.fence();
         this.wake();
       },
       hidden() {
@@ -51,7 +52,24 @@
         this.open = false;
         this.box = null;
         this.changes++;
+        this.fence();
         this.wake();
+      },
+      // An arrow key at the end of the text goes to the next thing on the screen, which would end the typing, unless Steam finds the focus in its
+      // own keyboard: then arrows stay in the text. This stands in for that keyboard, unseen, as long as a text is waited for.
+      fence() {
+        for (const win of this.wins) {
+          try {
+            const doc = win.BrowserWindow?.document, there = doc?.getElementById(key);
+            if (!doc?.body || !!there === this.open) continue;
+            if (there) { there.remove(); continue; }
+            const mark = doc.createElement("div");
+            mark.id = key;
+            mark.className = "gpfocus armadalive-virtualkeyboard";
+            mark.style.display = "none";
+            doc.body.appendChild(mark);
+          } catch (_) { this.errors++; }
+        }
       },
       // What Steam notes down when it shows the keyboard for a text field. Without it, leaving the field would not hide anything.
       adopt(manager, ref, props) {
@@ -78,6 +96,7 @@
       restore() {
         this.active = false;
         this.open = false;
+        this.fence();
         clearInterval(this.timer);
         for (const entry of this.entries.reverse()) {
           // Leave later third-party patches intact. Any nested copy of our
@@ -131,6 +150,7 @@
           if (!methods.every(name => typeof manager[name] === "function") ||
               typeof manager.SetVirtualKeyboardHidden !== "function") continue;
           this.seen.add(win);
+          this.wins.push(win);
           this.windows++;
           // Hide an already-open keyboard once using its normal cleanup.
           // Do not repeatedly dismiss keyboards or change non-keyboard routes.

@@ -30,8 +30,15 @@ class Manager {
         return ref
     }
 }
+class Doc {
+    constructor() { this.all = []; this.body = { appendChild: e => { this.all.push(e) } } }
+    createElement() { const e = { style: {}, remove: () => { this.all = this.all.filter(x => x !== e) } }; return e }
+    getElementById(id) { return this.all.find(e => e.id === id) || null }
+    // Steam's own question when an arrow key comes: does it belong to the text?
+    arrowsStay() { return this.all.some(e => e.className.split(" ").includes("gpfocus") && e.className.split(" ").some(c => c.includes("virtualkeyboard"))) }
+}
 class Win {
-    constructor() { this.VirtualKeyboardManager = new Manager(); this.LocationPathName = "/library" }
+    constructor() { this.VirtualKeyboardManager = new Manager(); this.LocationPathName = "/library"; this.BrowserWindow = { document: new Doc() } }
     IsMainGamepadUIWindow() { return true }
     NavigateWithoutChangingFocus(path) { this.LocationPathName = path }
 }
@@ -77,6 +84,16 @@ class Script(unittest.TestCase):
         self.assertEqual(self.state(), (1, True, False))
         self.js("f.blur()")
         self.assertEqual(self.state(), (1, False, False))
+
+    def test_arrow_keys_stay_in_the_text_only_while_it_is_waited_for(self):
+        stay = lambda: (self.js("win.BrowserWindow.document.arrowsStay()"), self.js("win.BrowserWindow.document.all.length"))      # noqa: E731
+        self.assertEqual(stay(), (False, 0))
+        self.js("var f = m.field(); f.focus(); f.focus()")
+        self.assertEqual(stay(), (True, 1))
+        self.js("f.blur()")
+        self.assertEqual(stay(), (False, 0))
+        self.js("f.focus(); tick(6000)")            # ArmadaLive is gone
+        self.assertEqual(stay(), (False, 0))
 
     def test_a_text_field_that_vanishes_closes_too(self):
         self.js("var f = m.field(); f.focus(); f.unmount()")
