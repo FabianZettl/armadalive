@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // A keyboard for the session on the top screen, with a trackpad in the corner. The keys, where they sit and what touches do is decided in
 // keyboard.py; this page draws them and passes on every finger, so both use the same rectangles.
@@ -9,10 +10,12 @@ Item {
     readonly property real sy: height / keyboard.layoutHeight
     readonly property var popup: keyboard.popup
     readonly property bool pad: ui.state.keyboardPad !== false
+    readonly property bool swipe: ui.state.swipe !== false
 
+    onSwipeChanged: keyboard.setSwipe(swipe)
     onPadChanged: keyboard.setPad(pad)
     onPresentationActiveChanged: if (!presentationActive) keyboard.reset()
-    Component.onCompleted: { keyboard.setPad(pad); keyboard.open() }
+    Component.onCompleted: { keyboard.setPad(pad); keyboard.setSwipe(swipe); keyboard.open() }
     Component.onDestruction: if (keyboard) keyboard.reset()
     Connections {
         target: keyboard
@@ -39,6 +42,7 @@ Item {
             }
             // the finger hides the key: show it above, until a moment after the finger has left
             readonly property bool bubble: down && modelData.action === "text" && modelData.value !== " " && !page.popup.chars
+            visible: modelData.action !== "mouse" || keyboard.words.length === 0
             z: preview.visible ? 1 : 0
             x: modelData.x * page.sx
             y: modelData.y * page.sy
@@ -47,8 +51,9 @@ Item {
             radius: Math.min(Theme.radius, height * 0.3)
             color: lit ? Theme.accent : special ? Theme.card : Theme.circle
             opacity: modelData.accent && down ? 0.7 : 1
-            border.width: 1
-            border.color: Theme.border
+            border.width: pointed ? 3 : 1
+            border.color: pointed ? (lit ? Theme.text : Theme.accent) : Theme.border
+            readonly property bool pointed: keyboard.cursor === modelData.id       // the controller is on it
             Accessible.role: Accessible.Button
             Accessible.name: modelData.label || modelData.icon
             Icon {
@@ -114,6 +119,58 @@ Item {
         }
     }
 
+    // other words the last swipe may have meant, in place of the mouse buttons until something else is typed
+    Repeater {
+        model: keyboard.words
+        Rectangle {
+            id: word
+            required property var modelData
+            readonly property bool down: keyboard.pressed.indexOf(modelData.id) >= 0
+            readonly property bool pointed: keyboard.cursor === modelData.id
+            x: modelData.x * page.sx
+            y: modelData.y * page.sy
+            width: modelData.w * page.sx
+            height: modelData.h * page.sy
+            radius: Math.min(Theme.radius, height * 0.3)
+            color: down ? Theme.accent : Theme.circle
+            border.width: pointed ? 3 : 1
+            border.color: down && pointed ? Theme.text : Theme.accent
+            Accessible.role: Accessible.Button
+            Accessible.name: modelData.label
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 8
+                horizontalAlignment: Text.AlignHCenter
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 8
+                color: word.down ? Theme.onAccent : Theme.text
+                font.pixelSize: Math.min(19, parent.height * 0.5)
+                font.weight: Font.Medium
+                text: word.modelData.label
+            }
+        }
+    }
+
+    // the way of a swipe
+    Shape {
+        anchors.fill: parent
+        visible: keyboard.trail.length > 2
+        ShapePath {
+            strokeColor: Theme.accent
+            strokeWidth: 6
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathPolyline {
+                path: {
+                    const way = keyboard.trail, points = []
+                    for (let i = 0; i < way.length; i += 2) points.push(Qt.point(way[i] * page.sx, way[i + 1] * page.sy))
+                    return points
+                }
+            }
+        }
+    }
+
     MultiPointTouchArea {
         anchors.fill: parent
         maximumTouchPoints: 10
@@ -126,6 +183,7 @@ Item {
     Pad {
         visible: page.pad
         twoFingers: true
+        onUsed: keyboard.textCursorMoved()      // a click may put the text cursor elsewhere
         x: keyboard.padX * page.sx
         y: keyboard.padY * page.sy
         width: page.width - x

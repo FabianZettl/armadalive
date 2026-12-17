@@ -54,7 +54,7 @@ QtObject {
         "Checking saves…": "Prüfe Spielstände …", "Syncing saves": "Spielstände werden abgeglichen", "Starting": "Startet", "Uploading saves…": "Spielstände werden hochgeladen …",
         "Trackpad": "Trackpad", "Glide": "Gleiten",
         "Controls": "Steuerung", "Left click": "Linksklick", "Right click": "Rechtsklick", "Space": "Leertaste",
-        "Keyboard for Steam": "Tastatur für Steam", "Opens instead of Steam's own": "Öffnet sich statt der von Steam",
+        "Keyboard for Steam": "Tastatur für Steam", "Opens instead of Steam's own": "Öffnet sich statt der von Steam", "Swipe typing": "Wischen zum Schreiben", "Slide over the letters (English)": "Über die Buchstaben gleiten (Englisch)",
         "Apps page": "Apps-Seite", "The app grid in the bar": "Das App-Raster in der Leiste", "Manuals need PyMuPDF (pip install pymupdf).": "Handbücher brauchen PyMuPDF (pip install pymupdf).", "This manual could not be read.": "Dieses Handbuch konnte nicht gelesen werden.", "Loading…": "Lädt…",
         "Presets for this profile": "Voreinstellungen für dieses Profil", "Keep this setting?": "Einstellung behalten?", "back to the old one in": "zurück zur alten in", "Keep": "Behalten", "Undo": "Zurücksetzen",
         "Restoring previous tuning settings…": "Vorherige Tuning-Einstellungen werden wiederhergestellt …",

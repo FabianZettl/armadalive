@@ -65,7 +65,15 @@
       live() { return this.active && performance.now() < this.expires; },
       status() {
         return {active: this.live(), owner: this.owner, windows: this.windows,
-          blocked: this.blocked, errors: this.errors, changes: this.changes, open: this.open, enter: this.enter};
+          blocked: this.blocked, errors: this.errors, changes: this.changes, open: this.open, enter: this.enter, swapped: this.swapped()};
+      },
+      // Whether A and B, X and Y trade places: "Use Nintendo Button Layout" of the controller used last, by the same rule as Steam's own UI
+      swapped() {
+        try {
+          const all = [...root.ControllerStore.GetControllers()], last = root.ControllerStore.m_nLastValidActiveControllerIndex;
+          const pad = all.find(c => c.nControllerIndex === last) || all[0];
+          return !!pad && !!pad.bUseReversedLayout !== !!pad.bNintendoLayout;
+        } catch (_) { return false; }
       },
       restore() {
         this.active = false;

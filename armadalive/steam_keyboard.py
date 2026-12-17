@@ -3,7 +3,7 @@
 Steam's keyboard is held back; `asked` tells when Steam wanted to show it and `closed` when it would have taken it away again. The block is a lease that has to be renewed: if the app
 stops or hangs, Steam's keyboard is back after a few seconds. Without Steam's debug port (see steamui.py) nothing of this happens."""
 import json, os, uuid
-from PySide6.QtCore import QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from .steamui import eval_js
 
 RENEW, LEASE = 1500, 5000      # ms
@@ -15,6 +15,8 @@ ASIDE = 15000                  # ms Steam's keyboard is left alone after the pag
 class SteamKeyboard(QObject):
     asked = Signal()
     closed = Signal()
+    openChanged = Signal()
+    swappedChanged = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -25,6 +27,7 @@ class SteamKeyboard(QObject):
         self._sent = False          # what Steam was told last
         self._changes = self._count = 0     # of the script: how often anything happened, and how often Steam asked
         self._open = self._enter = False    # Steam's keyboard would be showing now; Enter would close it
+        self._swapped = False       # Steam's "Use Nintendo Button Layout" for the controller
         self._closing = QTimer(self)
         self._closing.setSingleShot(True)
         self._closing.setInterval(SETTLE)
@@ -36,6 +39,11 @@ class SteamKeyboard(QObject):
         self._aside.setSingleShot(True)
         self._aside.setInterval(ASIDE)
         self._aside.timeout.connect(self._update)
+
+    @Property(bool, notify=openChanged)
+    def open(self):
+        """Steam waits for a text: a text field is being typed in."""
+        return self._open
 
     @Slot(bool)
     def setBlocked(self, on):
@@ -78,7 +86,14 @@ class SteamKeyboard(QObject):
         if self._sent != self._on():
             self._sync()
         elif self._sent and isinstance(answer, dict) and answer.get("active"):
+            self._set_swapped(answer)
             self._listen()
+
+    def _set_swapped(self, answer):
+        swapped = bool(answer.get("swapped"))
+        if swapped != self._swapped:
+            self._swapped = swapped
+            self.swappedChanged.emit(swapped)
 
     def _listen(self):
         if not self._waiting:
@@ -91,6 +106,7 @@ class SteamKeyboard(QObject):
             self._changes = self._count = 0         # the block is gone (Steam restarted); the next renewal starts over
             self._set_open(False)
             return
+        self._set_swapped(answer)
         new, self._count = answer.get("blocked", 0) > self._count, answer.get("blocked", 0)
         self._changes, self._enter = answer.get("changes", 0), bool(answer.get("enter"))
         if self._on():
@@ -99,6 +115,8 @@ class SteamKeyboard(QObject):
 
     def _set_open(self, on, new=False):
         was, self._open = self._open, on
+        if was != on:
+            self.openChanged.emit()
         if on and (new or not was):
             self._closing.stop()
             self.asked.emit()

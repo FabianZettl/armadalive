@@ -24,6 +24,10 @@ ArmadaLive stands on other people's work. Thank you.
   Type Foundry, [Fredoka](https://fonts.google.com/specimen/Fredoka) by the Fredoka Project Authors, [Cinzel](https://fonts.google.com/specimen/Cinzel) by
   Natanael Gama and [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) by Patrick Wagesreiter. Taken from the
   [Google Fonts repository](https://github.com/google/fonts); the themes that use them are listed in `armadalive/qml/Theme.qml`.
+- **English words for swipe typing** (`armadalive/words_en.txt`): the 50,000 most common usable ones of the en_US word list of the
+  [Android Open Source Project's keyboard](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/) (Apache License 2.0, text in
+  `armadalive/words_en-LICENSE.txt`), changed: only words and how common they are, without abbreviations and words marked as offensive. The way swipes are
+  recognised follows the published idea of SHARK2 by Per Ola Kristensson and Shumin Zhai; no code was taken.
 - **Claude Code** by Anthropic – wrote much of the code, see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 
 AYN, AYN Thor, Steam, Valve, ES-DE, RetroArch and the other names mentioned belong to their owners. ArmadaLive is an

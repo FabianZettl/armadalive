@@ -3,6 +3,7 @@ import QtQuick
 // A trackpad: moves the pointer, a tap clicks, holding a moment before moving drags, a flick glides on. As `scroller` it turns the wheel instead.
 Rectangle {
     id: pad
+    signal used()
     property bool scroller: false
     property bool twoFingers: false     // two fingers scroll, a tap with two is a right click; for a page without a scroll pad
     property bool touched: false
@@ -47,6 +48,7 @@ Rectangle {
         touchPoints: [ TouchPoint { id: tp }, TouchPoint { id: tp2 } ]
         function middle() { return (tp.y + tp2.y) / 2 }
         onPressed: {
+            pad.used()
             const two = tp.pressed && tp2.pressed
             if (two && pad.touched) {       // the second finger joins the first
                 hold.stop()

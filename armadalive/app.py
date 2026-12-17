@@ -21,6 +21,7 @@ from .gamepad import Pad
 from .keyboard import Keyboard
 from .ludo import LudoSync
 from .manuals import Manuals
+from .padkeys import PadKeys
 from .media import Media
 from .palette import Palette
 from .gamerules import GameRules
@@ -108,12 +109,16 @@ def main():
     app.aboutToQuit.connect(backup.flushWriters)
     backends = dict(steamui=steamui, gamescope=gamescope, nowPlaying=now, system=monitor, ayn=AynButton(), settings=Settings(), apps=app_catalog, history=history, gameinfo=GameInfo(history), shell=Shell(), controls=Controls(), ui=ui, updater=Updater(), admin=Admin(),
                     health=Health(steamui), rules=rules, tileStore=tiles,
-                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), keyboard=Keyboard(), steamKeyboard=SteamKeyboard(), panel=Panel(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
+                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), keyboard=Keyboard(), steamKeyboard=SteamKeyboard(), padKeys=PadKeys(), panel=Panel(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
     pad = backends["pad"] = Pad()   # must stay referenced, like the rest
     backends["closer"] = Closer(pad, gamescope, now, backends["ui"])
     backends["thermal"] = Thermal(monitor, backends["ui"])
     backends["rules"].history = history
     backends["keyboard"].entered.connect(backends["steamKeyboard"].entered)
+    backends["padKeys"].activeChanged.connect(lambda: backends["keyboard"].setPadKeys(backends["padKeys"].active))
+    backends["padKeys"].input.connect(backends["keyboard"].padKey)
+    backends["steamKeyboard"].swappedChanged.connect(backends["padKeys"].setSwapped)
+    app.aboutToQuit.connect(backends["padKeys"].close)
     for name, obj in backends.items():
         engine.rootContext().setContextProperty(name, obj)
     # closing the window only hides it: the app keeps listening for the AYN button and can bring itself back

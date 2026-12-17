@@ -56,6 +56,21 @@ def exercise(case):
         mouse = Signal(str, bool)
         padToggled = Signal()
         felt = Signal()
+        openChanged = Signal()
+        input = Signal(str, bool)
+        waiting = False
+
+        @Property(bool, notify=openChanged)
+        def open(self):
+            return self.waiting
+
+        def wait(self, on):
+            self.waiting = on
+            self.openChanged.emit()
+
+        @Slot(bool)
+        def setWanted(self, on):
+            self.commands.append(on)
 
         def __init__(self, value):
             super().__init__()
@@ -157,7 +172,7 @@ def exercise(case):
         "ludo": Backend({"phase": "", "title": ""}),
     }
     for name in ("activity", "apps", "artwork", "ayn", "battery", "controls", "emulatorControl", "health",
-                 "media", "onboarding", "rules", "settings", "steamKeyboard", "steamShortcuts", "system", "tasks",
+                 "media", "onboarding", "padKeys", "rules", "settings", "steamKeyboard", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
     from armadalive.keyboard import Keyboard
@@ -268,6 +283,28 @@ def exercise(case):
         window.setProperty("page", "keyboard")
         steam.closed.emit()
         assert window.property("page") == "keyboard"
+        pad = backends["padKeys"].commands                      # the controller belongs to the game, also with the page in view ...
+        wait_for(lambda: window.property("keyboardInView"))
+        assert True not in pad, pad
+        window.setProperty("page", "controls")
+        steam.wait(True)                                        # ... and also with a text field that waits elsewhere
+        assert True not in pad, pad
+        steam.asked.emit()
+        wait_for(lambda: window.property("keyboardInView"))
+        assert pad[-1] is True, pad
+        backends["keyboard"].dismissed.emit()                   # B: given back, and the page from before
+        assert pad[-1] is False and window.property("page") == "controls", pad
+        window.setProperty("page", "keyboard")                  # still the same text field
+        wait_for(lambda: window.property("keyboardInView"))
+        assert pad[-1] is False, pad
+        steam.asked.emit()                                      # the next one
+        assert pad[-1] is True, pad
+        window.setProperty("blanked", True)
+        assert pad[-1] is False, pad
+        window.setProperty("blanked", False)
+        wait_for(lambda: pad[-1] is True)
+        steam.wait(False)
+        assert pad[-1] is False, pad
         window.setProperty("page", "controls")                  # the small keyboard of the bottom screen is up: only that one
         backends["shell"].keyboardUp = True
         steam.asked.emit()

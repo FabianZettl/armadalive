@@ -6,7 +6,7 @@ from . import persistence
 CONFIG = os.path.expanduser("~/.config/armadalive/ui.json")
 
 
-DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100, keyboardPad=True, steamKeyboard=True)
+DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100, keyboardPad=True, steamKeyboard=True, swipe=True)
 
 SCALES = (100, 125, 150, 175)   # shortcut: four fixed steps, a free slider is not worth it until someone asks
 
@@ -98,6 +98,14 @@ class UiSettings(persistence.OwnerWriter, QObject):
         if self._writes_paused:
             return
         self._s["keyboardPad"] = bool(on)
+        self._save()
+
+    @Slot(bool)
+    def setSwipe(self, on):
+        """Whether sliding over the letters of the Keyboard page types a word."""
+        if self._writes_paused:
+            return
+        self._s["swipe"] = bool(on)
         self._save()
 
     @Slot(bool)

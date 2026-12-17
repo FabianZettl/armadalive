@@ -61,6 +61,17 @@ class Script(unittest.TestCase):
         status = self.request("status")
         return status["blocked"], status["open"], self.js("m.open.Value")
 
+    def test_the_button_layout_follows_the_controller_used_last(self):
+        self.assertIs(self.request("status")["swapped"], False)         # no such store
+        self.js("var pads = [], store = globalThis.ControllerStore = { GetControllers: () => pads, m_nLastValidActiveControllerIndex: 1 }; 0")
+        self.assertIs(self.request("status")["swapped"], False)
+        self.js("pads.push({nControllerIndex: 0, bUseReversedLayout: true, bNintendoLayout: false}); 0")
+        self.assertIs(self.request("status")["swapped"], True)
+        self.js("pads.push({nControllerIndex: 1, bUseReversedLayout: false, bNintendoLayout: false}); 0")
+        self.assertIs(self.request("status")["swapped"], False)
+        self.js("pads[1].bNintendoLayout = true")                       # a Nintendo controller: A is on the right already
+        self.assertIs(self.request("status")["swapped"], True)
+
     def test_a_text_field_asks_and_leaving_it_closes(self):
         self.js("var f = m.field(); f.focus()")
         self.assertEqual(self.state(), (1, True, False))

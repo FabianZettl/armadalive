@@ -236,24 +236,33 @@ Window {
     readonly property bool steamKeyboardHeld: panel.on && (keyboardInView || (!windowed && ui.state.steamKeyboard !== false))
     onKeyboardInViewChanged: if (keyboardInView) tookOver.stop()       // it came up; the user may be done with it before the time is over
     onSteamKeyboardHeldChanged: steamKeyboard.setBlocked(steamKeyboardHeld)
+    // The controller works the keys like those of Steam's own keyboard, but only while a text field waits for a text and the page can be seen: at any
+    // other time it belongs to the game. B gives it back until the next text field.
+    property bool padGivenBack: false
+    readonly property bool padWanted: keyboardInView && steamKeyboard.open === true && !padGivenBack
+    onPadWantedChanged: padKeys.setWanted(padWanted)
+    Connections { target: padKeys; function onInput() { win.wake() } }
+    Connections { target: keyboard; function onDismissed() { win.padGivenBack = true; win.leaveKeyboard() } }
     Connections {
         target: steamKeyboard
         function onAsked() {
+            win.padGivenBack = false
             if (ui.state.steamKeyboard === false) return
             if (win.keyboardInView) { win.wake(); return }
             win.steamWaits = true
             shell.checkKeyboard()
         }
         // Steam is done with the keyboard: back to what was here before, unless the user has gone somewhere else meanwhile
-        function onClosed() {
-            win.steamWaits = false
-            const before = win.beforeKeyboard
-            win.beforeKeyboard = null
-            if (!before || !win.keyboardInView) return
-            win.go(before.page)
-            if (before.blanked) win.blanked = true
-            else if (before.behind) win.showMinimized()
-        }
+        function onClosed() { win.leaveKeyboard() }
+    }
+    function leaveKeyboard() {
+        steamWaits = false
+        const before = beforeKeyboard
+        beforeKeyboard = null
+        if (!before || !keyboardInView) return
+        go(before.page)
+        if (before.blanked) blanked = true
+        else if (before.behind) showMinimized()
     }
     Timer { id: tookOver; interval: 2500; onTriggered: if (!win.keyboardInView) steamKeyboard.standAside() }     // never leave the user without any keyboard
     // holding Start + Select starts a countdown; the window comes up so it can be seen

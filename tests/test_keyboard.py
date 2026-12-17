@@ -118,9 +118,14 @@ class Typing(unittest.TestCase):
         self.down("char:t")
         self.k.move(0, *self.key("char:y"))
         self.assertEqual(self.k.pressed, ["char:y"])
-        self.k.move(0, *self.key("char:u"))
         self.k.up(0)
-        self.assertEqual(self.typed(), [(22, ())])
+        self.assertEqual(self.typed(), [(21, ())])
+        self.k.setSwipe(False)          # then any way counts as one
+        self.down("char:t")
+        for ident in ("char:y", "char:u", "char:i"):
+            self.k.move(0, *self.key(ident))
+        self.k.up(0)
+        self.assertEqual(self.typed(), [(23, ())])
 
     def test_a_finger_that_wobbles_over_the_edge_stays_on_its_key(self):
         self.down("char:t")
@@ -272,6 +277,197 @@ class Typing(unittest.TestCase):
         self.assertIsNone(self.k._device)
 
 
+class Swiping(Typing):
+    """Words in one go. (The tests above run again with swiping in use before: nothing of it may stay.)"""
+
+    def swipe(self, word, finger=0):
+        self.assertTrue(self.k.down(finger, *self.key("char:" + word[0])))
+        for a, b in zip(word, word[1:]):
+            (ax, ay), (bx, by) = self.key("char:" + a), self.key("char:" + b)
+            for i in range(1, 9):
+                self.k.move(finger, ax + (bx - ax) * i / 8, ay + (by - ay) * i / 8)
+        self.assertEqual((self.k.pressed, bool(self.k.trail)), ([], True))
+        self.k.up(finger)
+        self.assertEqual(self.k.trail, [])
+
+    def text(self):
+        """What the keys typed, with Backspace carried out."""
+        chars, out = {value: char for char, value in layout.US_MAP.items()}, ""
+        for code, mods in self.typed():
+            out = out[:-1] if code == kb.BACKSPACE else out + chars[code, layout.MODIFIERS["shift"] in mods]
+        return out
+
+    def test_words_get_spaces_between_them_and_none_before_a_full_stop(self):
+        self.swipe("hello")
+        self.swipe("people")
+        self.tap("footer:period")
+        self.tap("mod:shift")
+        self.swipe("this")
+        self.tap("char:a")
+        self.assertEqual(self.text(), "hello people. This a")
+
+    def test_no_space_after_one_that_is_there_or_where_the_text_is_not_known(self):
+        self.swipe("hello")
+        self.tap("footer:space")
+        self.swipe("people")
+        self.tap("key:28")
+        self.swipe("this")
+        self.k.textCursorMoved()
+        self.swipe("this")
+        self.assertEqual([code for code, _ in self.typed()].count(57), 1)
+
+    def test_caps_lock_makes_capitals(self):
+        self.tap("mod:shift", "mod:shift")
+        self.swipe("hello")
+        self.assertEqual(self.text(), "HELLO")
+
+    def test_backspace_takes_the_word_back_and_then_single_letters(self):
+        self.tap("char:a")
+        self.swipe("hello")
+        self.tap("key:14")
+        self.swipe("people")
+        self.tap("char:x", "key:14")
+        self.assertEqual(self.text(), "a people ")
+
+    def test_another_word_can_be_picked_and_the_first_one_again(self):
+        self.tap("char:a")
+        self.swipe("hello")
+        other = self.k.words[0]
+        self.assertEqual((other["y"], other["x"]), (0, 0))
+        self.down_at(other)
+        self.assertEqual(self.k.words[0]["value"], "hello")
+        self.tap("footer:comma")
+        self.assertEqual(self.k.words, [])
+        self.assertEqual(self.text(), f"a {other['value']},")
+        self.swipe("hello")
+        for _ in range(2):
+            self.down_at(self.k.words[0])
+        self.assertEqual(self.text(), " hello")
+
+    def down_at(self, key):
+        self.k.down(0, key["x"] + key["w"] / 2, key["y"] + key["h"] / 2)
+        self.k.up(0)
+
+    def test_the_choice_ends_after_a_while_and_the_word_stays(self):
+        with mock.patch.object(kb, "FIXABLE", 30):
+            self.swipe("hello")
+        wait_for(lambda: not self.k.words)
+        self.text()
+        self.tap("key:14")
+        self.assertEqual(self.typed(), [(14, ())])
+
+    def test_the_next_finger_ends_the_word_and_a_lost_touch_types_nothing(self):
+        self.down("char:h", 3)
+        for char in "ello":
+            self.k.move(3, *self.key("char:" + char))
+        self.down("footer:period", 1)
+        self.k.up(1)
+        self.k.up(3)
+        self.assertEqual(self.text(), "hello.")
+        self.down("char:h")
+        self.k.move(0, *self.key("char:o"))
+        self.k.cancel(0)
+        self.assertEqual((self.typed(), self.k.trail), ([], []))
+
+    def test_no_swipe_with_ctrl_on_other_pages_or_after_a_popup(self):
+        self.tap("header:fn", "mod:ctrl", "header:fn")
+        self.down("char:h")
+        self.k.move(0, *self.key("char:o"))
+        self.k.up(0)
+        self.assertEqual(self.typed(), [(24, (29,))])
+        self.hold("char:k")
+        self.k.move(0, *self.key("char:a"))
+        self.k.move(0, *self.key("char:t"))
+        self.k.up(0)
+        self.assertEqual(self.typed(), [(20, ())])
+
+
+class Controller(Typing):
+    """The buttons, as InputPlumber names them. (And fingers type as always meanwhile.)"""
+
+    def setUp(self):
+        super().setUp()
+        self.k.setPadKeys(True)
+
+    def press(self, *names):
+        for name in names:
+            self.k.padKey("ui_" + name, True)
+            self.k.padKey("ui_" + name, False)
+
+    def test_every_key_can_be_reached_and_none_leads_astray(self):
+        for page in layout.PAGES:
+            for pad in (True, False):
+                self.k._page, self.k._pad = page, pad
+                self.k._rebuild()
+                found, todo = set(), [self.k._cursor]
+                while todo:
+                    key = todo.pop()
+                    if key["id"] not in found:
+                        found.add(key["id"])
+                        middle = key["x"] + key["w"] / 2
+                        todo += [layout.step(self.k._reachable(), key, way, middle) for way in ("left", "right", "up", "down")]
+                self.assertEqual(found, {k["id"] for k in self.k.keys if k["action"] != "mouse"})
+
+    def test_the_cursor_types_and_up_and_down_end_where_they_began(self):
+        self.assertEqual(self.k.cursor, "char:g")
+        self.press("accept", "right", "accept", "down", "down", "down", "up", "up", "up", "accept")
+        self.assertEqual(self.typed(), [(34, ()), (35, ()), (35, ())])
+
+    def test_the_other_buttons(self):
+        self.press("action", "context", "r2", "l1", "r1", "l2", "accept", "accept")
+        self.assertEqual(self.typed(), [(14, ()), (57, ()), (28, ()), (105, ()), (106, ()), (34, (42,)), (34, ())])
+        gone = []
+        self.k.dismissed.connect(lambda: gone.append(1))
+        self.press("back", "guide", "quick2")
+        self.assertEqual((gone, self.typed()), ([1, 1], []))
+
+    def test_a_held_direction_goes_on(self):
+        with mock.patch.multiple(kb, STEP_DELAY=20, STEP_INTERVAL=10):
+            self.k.padKey("ui_right", True)
+            wait_for(lambda: self.k.cursor == "char:;")
+            self.k.padKey("ui_right", False)
+        self.assertFalse(self.k._stepping.isActive())
+
+    def test_holding_a_offers_the_characters_behind_the_key(self):
+        self.press("down")
+        cursor = self.k.cursor
+        with mock.patch.object(kb, "LONG_PRESS", 20):
+            self.k.padKey("ui_accept", True)
+        wait_for(lambda: self.k.popup)
+        self.press("right", "left", "up")
+        self.assertEqual(self.k.cursor, cursor)
+        chosen = self.k.popup["chars"][self.k.popup["selected"]]
+        self.k.padKey("ui_accept", False)
+        code, shift = layout.US_MAP[chosen]
+        self.assertEqual(self.typed(), [(code, (42,) if shift else ())])
+
+    def test_the_cursor_survives_another_page_and_the_words_of_a_swipe(self):
+        self.k.padKey("ui_down", True)
+        self.k.padKey("ui_down", False)
+        self.press("down", "left", "left")
+        self.assertEqual(self.k.cursor, "page:numbers")
+        self.press("accept")
+        self.assertIn(self.k.cursor, [k["id"] for k in self.k.keys])
+        self.press("accept")
+        self.down("char:h")
+        for char in "ello":
+            self.k.move(0, *self.key("char:" + char))
+        self.k.up(0)
+        self.press("up", "up", "up", "up")
+        self.assertEqual(self.k.cursor, "word:0")
+        self.k.textCursorMoved()
+        self.assertNotIn("word", self.k.cursor)
+
+    def test_given_back_nothing_stays_held(self):
+        self.k.padKey("ui_action", True)
+        self.k.padKey("ui_left", True)
+        self.k.setPadKeys(False)
+        self.assertEqual((self.k.cursor, self.k.pressed, self.k._repeat.isActive(), self.k._stepping.isActive()), ("", [], False, False))
+        self.typed()
+        self.press("accept")
+        self.assertEqual(self.typed(), [])
+
+
 class SteamKeyboard(unittest.TestCase):
     def setUp(self):
         self.sent = []
@@ -297,6 +493,17 @@ class SteamKeyboard(unittest.TestCase):
         self.answer("renew")
         self.assertFalse(self.s._timer.isActive())
         self.assertFalse(self.answer("release", active=False)["replay"])
+
+    def test_the_button_layout_is_passed_on_when_it_changes(self):
+        seen = []
+        self.s.swappedChanged.connect(seen.append)
+        self.s.setBlocked(True)
+        self.answer("renew", swapped=True)
+        self.answer("wait", swapped=True)
+        self.sent.clear()
+        self.s._sync()
+        self.answer("renew", swapped=False)
+        self.assertEqual(seen, [True, False])
 
     def test_steam_asking_is_passed_on_once(self):
         self.s.setBlocked(True)

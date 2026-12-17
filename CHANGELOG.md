@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Swipe typing** on the Keyboard page: slide over the letters of an English word and lift. Spaces come by themselves, other words it may have been are offered at the top, and Backspace takes the whole word back. Can be switched off in Settings. A slide to the key next door still corrects a slip.
+- **The controller works the Keyboard page** like Steam's own keyboard, but only while a text field in Steam or a game waits for a text and the page is in view; at any other time it belongs to the game. Needs InputPlumber and a user in the `wheel` group, as on Armada OS.
+
 ## 1.2.1
 
 - **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.

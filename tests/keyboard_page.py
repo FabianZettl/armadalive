@@ -119,9 +119,29 @@ def exercise():
     QTest.qWait(60)
     assert strokes(device.events) == [(21, ()), (10, (42,))], device.events
 
+    device.events.clear()
+    touch().press(0, at("char:h")).commit()             # a word in one go
+    for a, b in zip("hell", "ello"):
+        for i in range(1, 9):
+            touch().move(0, at("char:" + a) + (at("char:" + b) - at("char:" + a)) * i / 8).commit()
+            QTest.qWait(17)
+    assert keyboard.trail
+    if len(sys.argv) > 1:
+        view.grabWindow().save(sys.argv[1] + "/trail.png")
+    touch().release(0, at("char:o")).commit()
+    QTest.qWait(400)
+    assert [code for code, _ in strokes(device.events)] == [35, 18, 38, 38, 24], device.events
+    assert keyboard.words
+    keyboard.setPadKeys(True)
+    if len(sys.argv) > 1:
+        QTest.qWait(150)
+        view.grabWindow().save(sys.argv[1] + "/words.png")
+    keyboard.setPadKeys(False)
+
     touch().press(0, spot).commit()                     # a tap on the trackpad clicks and types nothing
     touch().release(0, spot).commit()
     assert pad.log == [("left", True), ("left", False)], pad.log
+    assert not keyboard.words                           # the text cursor may be elsewhere now
     pad.log.clear()
 
     touch().press(0, spot).commit()                     # two fingers scroll, and do not move the pointer

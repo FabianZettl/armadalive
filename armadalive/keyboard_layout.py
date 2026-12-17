@@ -37,6 +37,9 @@ def shifted(char):
     return _SHIFTED.get(char, char)
 
 
+PITCH = (WIDTH + GAP) / 10, ROW + GAP     # from one letter to the next, and from one row to the next
+
+
 def _key(ident, label, action, value="", icon="", accent=False):
     return dict(id=ident, label=label, shifted=label, letter=False, action=action, value=value, icon=icon, accent=accent, alternates="")
 
@@ -110,8 +113,37 @@ def build(page="abc", pad=True):
     return keys
 
 
+def button(name):
+    """The key a controller button stands for, or None."""
+    return {"ui_action": _raw("", 14, "backspace"), "ui_context": _key("footer:space", "Space", "text", " "), "ui_r2": _key("key:28", "Enter", "key", 28),
+            "ui_l1": _raw("", 105, "left"), "ui_r1": _raw("", 106, "right"), "ui_l2": _modifier("shift", "", "shift")}.get(name)
+
+
 def _extend(keys, row, y, h=ROW, w=WIDTH, weights=None):
     keys.extend(_place(row, y, h, w, weights))
+
+
+def words(keys, texts):
+    """Keys for the other words a swipe may have meant, in place of the two mouse buttons."""
+    if not texts:
+        return []
+    covered = [key for key in keys if key["action"] == "mouse"]
+    new = _place([_key(f"word:{i}", text, "word", text) for i, text in enumerate(texts)], covered[0]["y"], covered[0]["h"],
+                 w=covered[-1]["x"] + covered[-1]["w"])
+    return new
+
+
+def step(keys, key, direction, column):
+    """The key next to one, for the controller. `column` is where the cursor came from, so that up and down again ends where it began."""
+    if direction in ("left", "right"):
+        row = sorted((k for k in keys if k["y"] == key["y"]), key=lambda k: k["x"])
+        at = next(i for i, k in enumerate(row) if k["id"] == key["id"])
+        return row[(at + (1 if direction == "right" else -1)) % len(row)]
+    rows = {k["y"] for k in keys if (k["y"] < key["y"] if direction == "up" else k["y"] > key["y"])}
+    if not rows:
+        return key
+    y = max(rows) if direction == "up" else min(rows)
+    return min((k for k in keys if k["y"] == y), key=lambda k: max(k["x"] - column, column - k["x"] - k["w"], 0))
 
 
 def popup(key):
