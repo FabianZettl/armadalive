@@ -183,6 +183,20 @@ Item {
                     onToggled: ui.setApps(page.look.apps === false)
                 }
                 Setting {
+                    title: Tr.t("Keyboard for Steam")
+                    hint: Tr.t("Opens instead of Steam's own")
+                    label: page.look.steamKeyboard === false ? Tr.t("Off") : Tr.t("On")
+                    on: page.look.steamKeyboard !== false
+                    onToggled: ui.setSteamKeyboard(page.look.steamKeyboard === false)
+                }
+                Setting {
+                    title: Tr.t("Swipe typing")
+                    hint: Tr.t("Slide over the letters (English)")
+                    label: page.look.swipe === false ? Tr.t("Off") : Tr.t("On")
+                    on: page.look.swipe !== false
+                    onToggled: ui.setSwipe(page.look.swipe === false)
+                }
+                Setting {
                     title: Tr.t("Close game")
                     hint: Tr.t("Hold Start + Select for 2 s")
                     label: page.look.close === false ? Tr.t("Off") : Tr.t("On")

@@ -72,6 +72,13 @@ belongs to its owners; ArmadaLive does not ship any of it. The play time, folder
   the dates and times Steam and ES-DE already have.
 - **Controls**: two trackpads, the back buttons L4, L5, R4 and R5 as a second controller to Steam, an Esc button and buttons for the
   running emulator's hotkeys (virtual mouse and pad through `/dev/uinput`).
+- **Keyboard**: a large keyboard for the session on the top screen, for typing with two thumbs, with a trackpad and mouse buttons
+  beside it. Pages for numbers, symbols and F keys; Shift, Ctrl, Alt, Super and AltGr count for the next key, a double tap locks
+  them. Hold a key for the characters behind it; slide to the key next door before you lift to correct a wrong one. Slide over the letters of an English word to
+  type it in one go (tap words of two neighbouring letters, like "we"); other words it may have been show up at the top. It opens by itself
+  when Steam wants to show its own on-screen keyboard and goes away again with it (can be switched off in Settings). While Steam waits for a text the controller works the keys
+  too: D-pad or stick to move, A types (hold for more characters), X Backspace, Y Space, R2 Enter, L2 Shift, L1 and R1 move the text cursor, B gives the
+  controller back; Steam's Nintendo button layout counts here too. The keys show their buttons meanwhile. It types as a US keyboard. Layout and behaviour come from [Thor Ergo](https://github.com/seekingalphacrawler/Thor-Ergo).
 
 **Stay out of the way**
 - It never draws over the game. It dims itself after 10 seconds, closes a game when you hold Start and Select for two seconds, and
@@ -183,7 +190,7 @@ PYTHONPATH=. QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 ```
 
 renders a page to an image (pages: 0 game, 1 apps, 2 system, 3 settings, 4 tuning, 5 cheats, 6 manual, 7 graphs, 8 controls, 9 tasks,
-10 play time, 11 info, 12 rules). `--demo` pins a game, `--theme` and `--lang` set the look, `--click x,y,ms` taps and `--step N`
+10 play time, 11 info, 12 rules, 13 keyboard). `--demo` pins a game, `--theme` and `--lang` set the look, `--click x,y,ms` taps and `--step N`
 shows a step of the first-run setup. The interface is plain QML in `armadalive/qml`; the English text is the key and German lives in `Tr.qml`.
 
 ```sh
