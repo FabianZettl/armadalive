@@ -10,8 +10,8 @@ class DeviceProfile:
     """Hardware-specific paths and properties."""
     name: str
     wayland_display: str | None  # None for Duo (no Plasma session)
-    dsi_bottom: str  # Path to bottom screen DSI backlight
-    dsi_top: str | None  # Path to top screen DSI backlight (None for single-screen devices)
+    dsi_bottom: str  # Name of the bottom screen's backlight in /sys/class/backlight
+    dsi_top: str | None  # Same for the top screen (None for single-screen devices)
     max_brightness_bottom: int
     max_brightness_top: int | None
     width_bottom: int
@@ -23,8 +23,8 @@ PROFILES = {
     "thor": DeviceProfile(
         name="AYN Thor",
         wayland_display="armada-plasma-bottom",
-        dsi_bottom="/sys/class/backlight/ae94000.dsi.0/brightness",  # bottom screen
-        dsi_top="/sys/class/backlight/ae96000.dsi.0/brightness",  # top screen
+        dsi_bottom="ae94000.dsi.0",  # bottom screen
+        dsi_top="ae96000.dsi.0",  # top screen
         max_brightness_bottom=4095,
         max_brightness_top=4095,
         width_bottom=1240,
@@ -34,7 +34,7 @@ PROFILES = {
     "duo": DeviceProfile(
         name="Retroid Pocket Duo",
         wayland_display=None,  # Duo doesn't have Plasma sessions
-        dsi_bottom="/sys/class/backlight/ae96000.dsi.0/brightness",  # Needs verification on real device
+        dsi_bottom="ae96000.dsi.0",  # Needs verification on real device
         dsi_top=None,
         max_brightness_bottom=3445,
         max_brightness_top=None,

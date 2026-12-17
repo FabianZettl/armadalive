@@ -1,5 +1,5 @@
 """Quick settings: radios, volume and the brightness of both screens."""
-import glob, json, os, re, subprocess, time
+import functools, glob, json, os, re, shlex, subprocess, time
 from functools import partial
 from . import privileged
 from .poller import Poller
@@ -7,7 +7,7 @@ from .commands import Commands, run
 from .devices import get_profile
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-# DSI backlight paths: auto-detected per device, overridable via env-vars
+# Backlight names in /sys/class/backlight: auto-detected per device, overridable via env-vars
 def _get_backlights():
     try:
         profile = get_profile()
@@ -15,12 +15,15 @@ def _get_backlights():
                    top=os.environ.get("ARMADALIVE_TOP_BACKLIGHT", profile.dsi_top or ""))
     except ValueError:
         # Fallback when device cannot be detected (e.g., in test environment): assume Thor
-        return dict(bottom=os.environ.get("ARMADALIVE_BOTTOM_BACKLIGHT", "/sys/class/backlight/ae94000.dsi.0/brightness"),
-                   top=os.environ.get("ARMADALIVE_TOP_BACKLIGHT", "/sys/class/backlight/ae96000.dsi.0/brightness"))
+        return dict(bottom=os.environ.get("ARMADALIVE_BOTTOM_BACKLIGHT", "ae94000.dsi.0"),
+                   top=os.environ.get("ARMADALIVE_TOP_BACKLIGHT", "ae96000.dsi.0"))
 BACKLIGHTS = _get_backlights()
 SINK = "@DEFAULT_AUDIO_SINK@"
 # Frame generation of Eglantine, Eden and TotK (MAKO): the launchers skip it while this file exists, see mako-thor/env.sh
 FRAMEGEN_OFF = os.environ.get("ARMADALIVE_FRAMEGEN_OFF", os.path.expanduser("~/.config/mako-thor/off"))
+DEVICE_ENV = "/usr/libexec/armada/device-env"
+# While this file exists, Armada puts the bottom screen back to the percentage in it every two seconds
+SAVED_BOTTOM = "/etc/armada/bottom-screen-brightness"
 MIN_PERCENT = 3  # never black out a screen: the bottom one is the one these sliders live on
 
 
@@ -260,7 +263,26 @@ class Controls(QObject):
         self._commands.submit("screenshot", _screenshot)
 
 
+@functools.cache
+def _armada_backlight():
+    """The backlight Armada manages as the bottom screen ("" when it manages none)."""
+    for line in (_out(DEVICE_ENV) or "").splitlines():
+        key, _, value = line.partition("=")
+        if key == "ARMADA_SECONDARY_BACKLIGHT":
+            return "".join(shlex.split(value))
+    return ""
+
+
 def _set_brightness(dev, percent):
+    if dev == _armada_backlight():
+        # Through Armada, which saves the value. A direct write only lasts until Armada restores the one it has saved.
+        error = "root helper missing"
+        if privileged.available():
+            error = privileged.run("bottom-brightness", round(max(MIN_PERCENT, min(100, percent))))
+        if not error:
+            return
+        if os.path.exists(SAVED_BOTTOM):
+            raise RuntimeError(error)
     top = _read(f"/sys/class/backlight/{dev}/max_brightness", 0)
     if not top:
         raise RuntimeError("backlight range unavailable")

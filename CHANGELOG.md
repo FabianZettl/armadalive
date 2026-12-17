@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: the brightness sliders did nothing** since 1.1.0, for either screen. The bottom one now also keeps its value: Armada restores its own saved brightness every two seconds, so ArmadaLive hands the change to Armada. This needs the new root helper: update it in Settings.
+
 ## 1.2.1
 
 - **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.

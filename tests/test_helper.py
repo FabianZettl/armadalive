@@ -1,4 +1,4 @@
-import os, subprocess, sys, tempfile, unittest
+import json, os, socket, subprocess, sys, tempfile, threading, unittest
 from pathlib import Path
 
 HELPER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "armadalive-helper")
@@ -45,6 +45,41 @@ class Helper(unittest.TestCase):
         self.assertEqual(self.run_helper("profile", "root", "cpu_governor=performance").returncode, 2)
         self.assertEqual(self.run_helper("profile", "eco", "cpu_max=0.1").returncode, 2)
         self.assertEqual(self.run_helper("profile", "eco", "cpu_governor=evil").returncode, 2)
+
+    def bottom_brightness(self, value, reply):
+        """Runs the helper against a stand-in for Armada's control socket. Returns (result, request)."""
+        path, requests = os.path.join(self.etc, "control.sock"), []
+        self.env["ARMADALIVE_CONTROL_SOCKET"] = path
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(path)
+            server.listen(1)
+            server.settimeout(10)
+
+            def answer():
+                conn, _ = server.accept()
+                with conn, conn.makefile("rw") as f:
+                    requests.append(json.loads(f.readline()))
+                    f.write(reply + "\n")
+            thread = threading.Thread(target=answer)
+            thread.start()
+            result = self.run_helper("bottom-brightness", value)
+            thread.join()
+        os.unlink(path)
+        return result, requests[0]
+
+    def test_bottom_brightness_is_handed_to_armada(self):
+        r, request = self.bottom_brightness("40", '{"ok": true, "result": {"brightness": 40}}')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(request, {"action": "set_bottom_screen_brightness", "brightness": 40})
+
+    def test_bottom_brightness_failures_are_reported_plainly(self):
+        r, _ = self.bottom_brightness("40", '{"ok": false, "error": "not supported"}')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not supported", r.stderr)
+        for bad in ("0", "101", "x", "40"):   # 40: the value is fine, but nothing listens on the socket any more
+            r = self.run_helper("bottom-brightness", bad)
+            self.assertEqual(r.returncode, 2, bad)
+            self.assertNotIn("Traceback", r.stderr)
 
     def test_a_battery_that_refuses_the_limit_is_reported_plainly(self):
         self.env["ARMADALIVE_CHARGE_LIMIT_FILE"] = os.path.join(self.etc, "no", "such", "dir", "threshold")
