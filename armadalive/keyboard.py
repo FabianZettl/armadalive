@@ -167,7 +167,9 @@ class Keyboard(QObject):
         self._place_cursor()
 
     def _hit(self, x, y):
-        return layout.hit(self._word_keys, x, y) or layout.hit(self._keys, x, y)
+        key = layout.hit(self._word_keys, x, y) or layout.hit(self._keys, x, y)
+        # while the controller works the keys, the page says there what its buttons do, instead of the mouse buttons
+        return None if key and key["action"] == "mouse" and self._cursor else key
 
     # -- touches, in layout coordinates
 

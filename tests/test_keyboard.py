@@ -458,6 +458,15 @@ class Controller(Typing):
         self.k.textCursorMoved()
         self.assertNotIn("word", self.k.cursor)
 
+    def test_mouse_buttons_stay_down_while_held(self):
+        self.k.setPadKeys(False)            # they are not there otherwise
+        super().test_mouse_buttons_stay_down_while_held()
+
+    def test_the_mouse_buttons_make_room_for_what_the_buttons_do(self):
+        self.assertFalse(self.k.down(0, *self.key("mouse:left")))
+        self.k.setPadKeys(False)
+        self.down("mouse:left")
+
     def test_given_back_nothing_stays_held(self):
         self.k.padKey("ui_action", True)
         self.k.padKey("ui_left", True)

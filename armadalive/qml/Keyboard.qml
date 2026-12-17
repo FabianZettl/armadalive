@@ -10,6 +10,8 @@ Item {
     readonly property real sy: height / keyboard.layoutHeight
     readonly property var popup: keyboard.popup
     readonly property bool pad: ui.state.keyboardPad !== false
+    readonly property bool controller: keyboard.cursor !== ""      // it works the keys: then they say which button is which
+    readonly property var buttons: ({ "key:14": "X", "footer:space": "Y", "key:28": "R2", "mod:shift": "L2", "key:105": "L1", "key:106": "R1" })
     readonly property bool swipe: ui.state.swipe !== false
 
     onSwipeChanged: keyboard.setSwipe(swipe)
@@ -22,6 +24,21 @@ Item {
         function onMouse(which, down) { trackpad.button(which, down) }
         function onPadToggled() { ui.setKeyboardPad(!page.pad) }
         function onFelt() { trackpad.nudge() }
+    }
+
+    component Button: Rectangle {        // a button of the controller
+        property alias name: label.text
+        width: Math.max(height, label.implicitWidth + 8)
+        height: 16
+        radius: height / 2
+        color: Theme.text
+        Text {
+            id: label
+            anchors.centerIn: parent
+            color: Theme.bg
+            font.pixelSize: 11
+            font.weight: Font.Bold
+        }
     }
 
     Repeater {
@@ -42,7 +59,7 @@ Item {
             }
             // the finger hides the key: show it above, until a moment after the finger has left
             readonly property bool bubble: down && modelData.action === "text" && modelData.value !== " " && !page.popup.chars
-            visible: modelData.action !== "mouse" || keyboard.words.length === 0
+            visible: modelData.action !== "mouse" || (keyboard.words.length === 0 && !page.controller)
             z: preview.visible ? 1 : 0
             x: modelData.x * page.sx
             y: modelData.y * page.sy
@@ -75,6 +92,11 @@ Item {
                 font.pixelSize: key.modelData.action === "text" && key.modelData.value !== " " ? Math.min(28, key.height * 0.5) : Math.min(17, key.height * 0.45)
                 font.weight: Font.Medium
                 text: key.modelData.value === " " || key.modelData.action === "mouse" ? Tr.t(key.modelData.label) : key.caption
+            }
+            Button {
+                visible: page.controller && name !== ""
+                anchors { top: parent.top; left: parent.left; margins: 4 }
+                name: key.pointed ? "A" : page.buttons[key.modelData.id] || ""
             }
             Text {           // what holding the key types
                 visible: text !== ""
@@ -147,6 +169,32 @@ Item {
                 font.pixelSize: Math.min(19, parent.height * 0.5)
                 font.weight: Font.Medium
                 text: word.modelData.label
+            }
+        }
+    }
+
+    // the buttons that have no key of their own
+    Row {
+        id: legend
+        readonly property real room: { const keys = keyboard.keys.filter(k => k.action === "mouse"); const last = keys[keys.length - 1]; return (last.x + last.w) * page.sx }
+        readonly property real high: keyboard.keys[0].h * page.sy
+        visible: page.controller && keyboard.words.length === 0
+        x: Math.max(0, (room - width * scale) / 2)
+        y: (high - height) / 2
+        transformOrigin: Item.Left
+        scale: Math.min(1, room / Math.max(1, width))
+        spacing: 12
+        Repeater {
+            model: [{ names: ["B"], does: Tr.t("Close") }, { names: ["L1", "R1"], does: Tr.t("Text cursor") }, { names: ["A"], does: Tr.t("Hold: more") }]
+            Row {
+                id: hint
+                required property var modelData
+                spacing: 4
+                Repeater {
+                    model: hint.modelData.names
+                    Button { required property string modelData; name: modelData; anchors.verticalCenter: parent.verticalCenter }
+                }
+                Text { anchors.verticalCenter: parent.verticalCenter; color: Theme.text; font.pixelSize: 13; text: hint.modelData.does }
             }
         }
     }

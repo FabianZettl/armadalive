@@ -78,7 +78,7 @@ belongs to its owners; ArmadaLive does not ship any of it. The play time, folder
   type it in one go (tap words of two neighbouring letters, like "we"); other words it may have been show up at the top. It opens by itself
   when Steam wants to show its own on-screen keyboard and goes away again with it (can be switched off in Settings). While Steam waits for a text the controller works the keys
   too: D-pad or stick to move, A types (hold for more characters), X Backspace, Y Space, R2 Enter, L2 Shift, L1 and R1 move the text cursor, B gives the
-  controller back; Steam's Nintendo button layout counts here too. It types as a US keyboard. Layout and behaviour come from [Thor Ergo](https://github.com/seekingalphacrawler/Thor-Ergo).
+  controller back; Steam's Nintendo button layout counts here too. The keys show their buttons meanwhile. It types as a US keyboard. Layout and behaviour come from [Thor Ergo](https://github.com/seekingalphacrawler/Thor-Ergo).
 
 **Stay out of the way**
 - It never draws over the game. It dims itself after 10 seconds, closes a game when you hold Start and Select for two seconds, and

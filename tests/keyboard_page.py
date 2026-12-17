@@ -82,6 +82,7 @@ def exercise():
     for name, obj in dict(keyboard=keyboard, trackpad=pad, ui=look).items():
         view.rootContext().setContextProperty(name, obj)
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.setColor("#101014")          # the app's own background is not part of the page
     view.resize(596, 386)
     view.setSource(QUrl.fromLocalFile(str(Path(kb.__file__).parent / "qml" / "Keyboard.qml")))
     assert view.status() == QQuickView.Status.Ready, view.errors()
@@ -136,6 +137,9 @@ def exercise():
     if len(sys.argv) > 1:
         QTest.qWait(150)
         view.grabWindow().save(sys.argv[1] + "/words.png")
+        keyboard.textCursorMoved()
+        QTest.qWait(50)
+        view.grabWindow().save(sys.argv[1] + "/buttons.png")
     keyboard.setPadKeys(False)
 
     touch().press(0, spot).commit()                     # a tap on the trackpad clicks and types nothing
