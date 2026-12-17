@@ -29,9 +29,11 @@ def _xprops(*names):
     return props
 
 
-def _xprop(name):
-    props = _xprops(name)
-    return None if props is None else props.get(name, 0)
+def _read_focus():
+    """The app whose picture is in front. Steam's side menus take the controller but leave the game in the picture, so the
+    app with the input focus only counts where gamescope does not tell the other one."""
+    props = _xprops("GAMESCOPE_FOCUSED_APP_GFX", "GAMESCOPE_FOCUSED_APP")
+    return None if props is None else props.get("GAMESCOPE_FOCUSED_APP_GFX") or props.get("GAMESCOPE_FOCUSED_APP", 0)
 
 
 def _read_fps(samples, stopped):
@@ -93,7 +95,7 @@ class Gamescope(QObject):
         stopped = threading.Event()
         self.destroyed.connect(stopped.set)
         threading.Thread(target=_read_fps, args=(self._samples, stopped), daemon=True).start()
-        self._focus_poller = Poller(self, lambda: _xprop("GAMESCOPE_FOCUSED_APP"), self._apply_focus, 1000)
+        self._focus_poller = Poller(self, _read_focus, self._apply_focus, 1000)
         self._display_poller = Poller(self, _read_display, self._apply_display, 3000, idle_ms=15000)
         # Pipe samples and their expiry remain visible even when X queries fail.
         timer = QTimer(self)
