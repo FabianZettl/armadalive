@@ -11,7 +11,7 @@ from armadalive import gamescope, media
 @contextmanager
 def display_backend(read):
     with mock.patch.object(gamescope, "_read_fps"), \
-            mock.patch.object(gamescope, "_xprop", return_value=None), \
+            mock.patch.object(gamescope, "_read_focus", return_value=None), \
             mock.patch.object(gamescope, "_read_display", side_effect=read), \
             runtime_object(gamescope.Gamescope()) as obj:
         yield obj

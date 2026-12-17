@@ -204,7 +204,7 @@ class Runtime(unittest.TestCase):
         focus = [123]
         with mock.patch.object(gamescope, "_read_fps"), \
                 mock.patch.object(gamescope, "_xprops", side_effect=lambda *names: {
-                    name: focus[0] if name == "GAMESCOPE_FOCUSED_APP" else 60 for name in names}), \
+                    name: focus[0] if name.startswith("GAMESCOPE_FOCUSED_APP") else 60 for name in names}), \
                 runtime_object(gamescope.Gamescope()) as obj:
             self.assertTrue(wait_for(lambda: obj.state["focus"] == "123"))
             obj.set_active(False)
@@ -220,6 +220,17 @@ class Runtime(unittest.TestCase):
             self.assertIsNone(media.Media._read())
         with mock.patch.object(media, "_bus", return_value=[]):
             self.assertEqual(media.Media._read(), {"active": False})
+
+    def test_a_steam_menu_over_a_game_leaves_the_game_in_front(self):
+        from armadalive import gamescope
+
+        shown, keys = "GAMESCOPE_FOCUSED_APP_GFX", "GAMESCOPE_FOCUSED_APP"
+        for props, front in (({shown: 1562430, keys: 769}, 1562430),    # quick access menu over the game
+                             ({shown: 769, keys: 769}, 769),            # the library, with the game behind it
+                             ({keys: 1562430}, 1562430),                # a gamescope that only tells the input focus
+                             ({}, 0), (None, None)):
+            with self.subTest(props), mock.patch.object(gamescope, "_xprops", return_value=props):
+                self.assertEqual(gamescope._read_focus(), front)
 
     def test_gamescope_transport_error_preserves_focus(self):
         from armadalive import gamescope

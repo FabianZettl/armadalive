@@ -16,7 +16,7 @@ from tests.test_runtime import runtime_object, wait_for
 @contextmanager
 def display_backend(read=lambda: None, write=lambda _: None):
     with mock.patch.object(gamescope, "_read_fps"), \
-            mock.patch.object(gamescope, "_xprop", return_value=None), \
+            mock.patch.object(gamescope, "_read_focus", return_value=None), \
             mock.patch.object(gamescope, "_read_display", side_effect=read), \
             mock.patch.object(gamescope, "_set_limit", side_effect=write), \
             runtime_object(gamescope.Gamescope()) as obj:
