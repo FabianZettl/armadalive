@@ -414,7 +414,7 @@ class Controller(Typing):
         self.assertEqual(self.typed(), [(34, ()), (35, ()), (35, ())])
 
     def test_the_other_buttons(self):
-        self.press("action", "context", "r2", "l1", "r1", "l2", "accept", "accept")
+        self.press("context", "action", "r2", "l1", "r1", "l2", "accept", "accept")
         self.assertEqual(self.typed(), [(14, ()), (57, ()), (28, ()), (105, ()), (106, ()), (34, (42,)), (34, ())])
         gone = []
         self.k.dismissed.connect(lambda: gone.append(1))
@@ -468,8 +468,9 @@ class Controller(Typing):
         self.down("mouse:left")
 
     def test_given_back_nothing_stays_held(self):
-        self.k.padKey("ui_action", True)
+        self.k.padKey("ui_context", True)
         self.k.padKey("ui_left", True)
+        self.assertTrue(self.k._repeat.isActive())
         self.k.setPadKeys(False)
         self.assertEqual((self.k.cursor, self.k.pressed, self.k._repeat.isActive(), self.k._stepping.isActive()), ("", [], False, False))
         self.typed()

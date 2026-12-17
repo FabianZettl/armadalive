@@ -114,8 +114,8 @@ def build(page="abc", pad=True):
 
 
 def button(name):
-    """The key a controller button stands for, or None."""
-    return {"ui_action": _raw("", 14, "backspace"), "ui_context": _key("footer:space", "Space", "text", " "), "ui_r2": _key("key:28", "Enter", "key", 28),
+    """The key a controller button stands for, or None. X is ui_context and Y ui_action: InputPlumber's North and West, which it gives to Steam as X and Y."""
+    return {"ui_context": _raw("", 14, "backspace"), "ui_action": _key("footer:space", "Space", "text", " "), "ui_r2": _key("key:28", "Enter", "key", 28),
             "ui_l1": _raw("", 105, "left"), "ui_r1": _raw("", 106, "right"), "ui_l2": _modifier("shift", "", "shift")}.get(name)
 
 

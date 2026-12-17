@@ -65,7 +65,7 @@ class PadKeys(QObject):
 
     @Slot(bool)
     def setSwapped(self, on):
-        """InputPlumber names the buttons by their place on an Xbox pad; on with Steam's Nintendo button layout."""
+        """InputPlumber names the buttons as on an Xbox pad; on with Steam's Nintendo button layout."""
         self._swapped = on
 
     def _sync(self):
