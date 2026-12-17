@@ -110,7 +110,7 @@ That installs ArmadaLive for your user only, no root needed, and starts it. It r
 **The first start opens the setup.** It walks you through the four things ArmadaLive can use, each with what it is for, a button where
 the app can do it for you, and a note on what you lose if you skip it:
 
-1. **Root helper**: fan curves, profile tuning, stick LEDs, clear RAM and the charge-limit attempt. It installs
+1. **Root helper**: fan curves, profile tuning, stick LEDs, bottom screen brightness, clear RAM and the charge-limit attempt. It installs
    `/etc/armadalive/armadalive-helper` and a sudoers rule that lets *your user* run that one program without a password. The helper
    accepts only a short list of actions and checks every value. Read it; it is short. Undo with
    `sudo ~/.local/share/armadalive/scripts/install-helper.sh --remove`.
@@ -154,7 +154,7 @@ Settings are kept in `~/.config/armadalive/`. *Settings → Backup* saves them a
 - `scripts/esde-event.py` is linked into ES-DE's event folders and writes the latest event to `/run/user/<uid>/armadalive/state.json`.
 - The app (`armadalive/`, Python and QML) combines that file with a scan of running emulators, gamescope's focused app and stats pipe,
   and Steam's UI selection. Game info comes from ES-DE's gamelists and, for Steam games, from Steam's store.
-- Power profiles come from `armada-power`, brightness from logind, radios and volume from `nmcli`, `rfkill` and `wpctl`.
+- Power profiles come from `armada-power`, brightness from logind (the bottom screen's from Armada's settings service, which would undo any other change), radios and volume from `nmcli`, `rfkill` and `wpctl`.
 - Things that need root go through the helper above and nothing else.
 
 ## Known limits
@@ -165,7 +165,7 @@ An honest list of what has *not* been verified or does not work yet:
   running game on every setup.
 - **The charge limit** does not work on the Thor: the battery controller refuses it. ArmadaLive says so and hides the setting.
 - Which **brightness slider belongs to which screen** is an assumption (DSI-1 is the bottom panel, DSI-2 the top one). If they are
-  swapped, set `ARMADALIVE_BOTTOM_BACKLIGHT` and `ARMADALIVE_TOP_BACKLIGHT` in the service.
+  swapped, set `ARMADALIVE_BOTTOM_BACKLIGHT` and `ARMADALIVE_TOP_BACKLIGHT` in the service to the names in `/sys/class/backlight`.
 - The **Wi-Fi, Bluetooth and airplane** switches were not used during development (that would cut the SSH link).
 - **Steam Big Picture selection** depends on Steam's internals and can break with a Steam update.
 - **Close game** reads the controller directly. Emulators that ignore the polite quit are killed after three seconds, unsaved progress
