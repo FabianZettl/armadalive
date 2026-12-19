@@ -134,7 +134,7 @@ def shortcut(appid):
                 continue
             for e in entries.values():
                 if isinstance(e.get("appid"), int):
-                    found[e["appid"]] = (e.get("AppName", ""), e.get("Exe", ""))
+                    found[e["appid"]] = (e.get("AppName", e.get("appname", "")), e.get("Exe", ""))
         _shortcuts = (stamp, found)
     return _shortcuts[1].get(int(appid))
 
