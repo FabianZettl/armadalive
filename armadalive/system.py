@@ -57,14 +57,34 @@ def _power_state():
         return None
 
 
+def _device_watts(status, amps, volts):
+    # sysfs reports microamps and microvolts. At full charge USB can
+    # supply the entire load while the battery current stays at zero.
+    battery = abs(amps * volts) / 1e12
+    usb = "/sys/class/power_supply/qcom-battmgr-usb"
+    if _read(usb + "/online") == "1":
+        try:
+            incoming = abs(int(_read(usb + "/current_now")) * int(_read(usb + "/voltage_now"))) / 1e12
+        except ValueError:
+            incoming = 0
+        if incoming:
+            if status == "Charging":
+                return max(0, incoming - battery)
+            return incoming + battery if status == "Discharging" else incoming
+    return battery
+
+
 def _essential():
+    status = _read(BATTERY + "/status")
+    amps = int(_read(BATTERY + "/current_now", "0"))
+    volts = int(_read(BATTERY + "/voltage_now", "0"))
     return (
         _cpu_times(),
-        int(_read(BATTERY + "/current_now", "0")),
-        int(_read(BATTERY + "/voltage_now", "0")),
+        amps,
+        _device_watts(status, amps, volts),
         int(_read(BATTERY + "/charge_now", "0")),
         int(_read(BATTERY + "/charge_full", "0")),
-        _read(BATTERY + "/status") == "Charging",
+        status == "Charging",
         int(_read(BATTERY + "/capacity", "0")),
     )
 
@@ -108,7 +128,7 @@ class SystemMonitor(QObject):
         self.changed.emit()
 
     def _apply_essential(self, sample):
-        (idle, total), amps, volts, now, full, charging, battery = sample
+        (idle, total), amps, watts, now, full, charging, battery = sample
         d_idle, d_total = (idle - self._cpu[0], total - self._cpu[1]) if self._cpu else (0, 0)
         self._cpu = (idle, total)
         self._amps.append(abs(amps))
@@ -117,7 +137,7 @@ class SystemMonitor(QObject):
         eta = round(60 * left / avg) if avg > 50000 and full else -1   # minutes; -1 when unknown
         self._stats = dict(
             self._stats, cpu=round(100 * (1 - d_idle / d_total)) if d_total else 0,
-            battery=battery, charging=charging, watts=round(abs(amps * volts) / 1e12, 1), eta=eta)
+            battery=battery, charging=charging, watts=round(watts, 1), eta=eta)
         for key, value in (("fps", self._fps()), ("cpu", self._stats["cpu"]), ("temp", self._stats["temp"]),
                            ("watts", self._stats["watts"]), ("battery", self._stats["battery"])):
             self._hist[key].append(value)
