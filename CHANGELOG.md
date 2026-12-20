@@ -2,6 +2,16 @@
 
 ## 1.3.0
 
+**Update the root helper in Settings** after installing (brightness and stick LEDs need the new one).
+
+- **New: Keyboard page** (#50, #56, thanks Squeaks72): a large two-thumb keyboard with a trackpad that types on the top screen. US layout.
+- **Stick LEDs can be switched on again** on the Thor, and the brightness slider works while the LEDs follow the screen; sliders keep their drag (#46, #47, thanks Squeaks72).
+- **The bottom screen's whole height is used** (#48, thanks Squeaks72).
+- **The bar stays over the app grid** when no game is running (#49, thanks Squeaks72).
+- **Game artwork check** says what to do, is optional, and follows ES-DE's media folder (#51, thanks Squeaks72).
+- **ROMs in `~/ROMs` are found** when ES-DE has no folder set (#52, thanks Squeaks72).
+- **The AYN button brings a dark bottom panel back** (#53, thanks Squeaks72).
+- **Non-Steam games with a lowercase `appname`** show their name instead of a number (#58, thanks TheFelynx).
 - **Keyboard for Steam is off by default:** Steam's own on-screen keyboard stays as it is until you switch this on in Settings.
 - **Fix: a Steam menu over a running game changed the artwork** to whatever was last highlighted in the library. The game's own art now stays while the quick access or Steam menu is open.
 - **A game's page in Steam shows that game**, also when it was opened without highlighting it first or after leaving the game.
