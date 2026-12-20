@@ -135,6 +135,7 @@ def fill_screen():
 
 class Shell(QObject):
     keyboardChanged = Signal()
+    keyboardChecked = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -211,6 +212,11 @@ class Shell(QObject):
         self._pinned = not self._pinned
         self._sync_keyboard(self._pinned)
         self.keyboardChanged.emit()
+
+    @Slot()
+    def checkKeyboard(self):
+        """`keyboardChecked` tells whether the bottom screen's own on-screen keyboard is up, for whichever app."""
+        threading.Thread(target=lambda: self.keyboardChecked.emit(keyboard_visible()), daemon=True).start()
 
     @Slot(bool)
     def textFocus(self, on):

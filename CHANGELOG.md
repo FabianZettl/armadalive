@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- **Keyboard for Steam is off by default:** Steam's own on-screen keyboard stays as it is until you switch this on in Settings.
 - **Fix: a Steam menu over a running game changed the artwork** to whatever was last highlighted in the library. The game's own art now stays while the quick access or Steam menu is open.
 - **A game's page in Steam shows that game**, also when it was opened without highlighting it first or after leaving the game.
 - **Fix: the brightness sliders did nothing** since 1.1.0, for either screen. The bottom one now also keeps its value: Armada restores its own saved brightness every two seconds, so ArmadaLive hands the change to Armada. This needs the new root helper: update it in Settings.
+- **Swipe typing** on the Keyboard page: slide over the letters of an English word and lift. Spaces come by themselves, other words it may have been are offered at the top, and Backspace takes the whole word back. Can be switched off in Settings. A slide to the key next door still corrects a slip.
+- **The controller works the Keyboard page** like Steam's own keyboard, but only while a text field in Steam or a game waits for a text and the page is in view; at any other time it belongs to the game. Needs InputPlumber and a user in the `wheel` group, as on Armada OS.
 
 ## 1.2.1
 

@@ -2,6 +2,8 @@ import os, threading, unittest
 from unittest import mock
 
 from tests.common import app  # noqa: F401
+from PySide6.QtCore import Qt
+
 from armadalive import shell
 
 
@@ -62,6 +64,16 @@ class Fill(unittest.TestCase):
 
 
 class Keyboard(unittest.TestCase):
+    def test_a_check_reports_whether_the_keyboard_is_up(self):
+        for up in (True, False):
+            seen, done = [], threading.Event()
+            s = shell.Shell()
+            s.keyboardChecked.connect(lambda on: (seen.append(on), done.set()), Qt.DirectConnection)
+            with mock.patch.object(shell, "keyboard_visible", lambda: up):
+                s.checkKeyboard()
+                self.assertTrue(done.wait(2))
+            self.assertEqual(seen, [up])
+
     def test_failed_visibility_query_does_not_toggle_keyboard(self):
         with mock.patch.object(shell, "_kb", return_value="") as dbus:
             shell.keyboard_show()

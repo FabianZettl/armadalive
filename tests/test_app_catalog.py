@@ -680,7 +680,7 @@ class EntryPoint(unittest.TestCase):
                      'SystemMonitor ControlsLayout EmulatorControl History SteamShortcuts Apps AynButton '
                      'Settings GameInfo Shell Controls UiSettings Updater Admin Health GameRules Tiles '
                      'Battery Media Backup Palette Tasks Onboarding Activity Manuals LudoSync Trackpad '
-                     'Cheats Pad Closer Thermal QTimer recover_restore saved_scale').split()
+                     'Cheats Pad PadKeys Closer Thermal QTimer recover_restore saved_scale').split()
             constructors = {name: stack.enter_context(mock.patch.object(entry, name)) for name in names}
             constructors['saved_scale'].return_value = 100
             stack.enter_context(mock.patch.object(entry.signal, 'signal'))
@@ -696,7 +696,8 @@ class EntryPoint(unittest.TestCase):
             writers, = constructors['Backup'].call_args.args
             self.assertEqual(writers, tuple(constructors[name].return_value for name in
                                              ('Apps', 'History', 'UiSettings', 'Tiles', 'Battery', 'GameRules')))
-            constructors['QGuiApplication'].return_value.aboutToQuit.connect.assert_called_once_with(backup.flushWriters)
+            self.assertEqual(constructors['QGuiApplication'].return_value.aboutToQuit.connect.call_args_list,
+                             [mock.call(backup.flushWriters), mock.call(constructors['PadKeys'].return_value.close)])
             context = constructors['QQmlApplicationEngine'].return_value.rootContext.return_value
             context.setContextProperty.assert_any_call('steamShortcuts', coordinator)
             context.setContextProperty.assert_any_call('apps', catalog)

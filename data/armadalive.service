@@ -11,6 +11,8 @@ TimeoutStartSec=90s
 Environment=QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=armada-plasma-bottom QT_QUICK_CONTROLS_STYLE=Basic
 Environment=PYTHONPATH=%h/.local/share/armadalive
 ExecStart=%h/.local/share/armadalive/scripts/run.sh
+# After a crash the controller must not stay away from the game (see padkeys.py).
+ExecStopPost=-/bin/sh -c 'rm "%t/armadalive-pad" 2>/dev/null && busctl --system set-property org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/CompositeDevice0 org.shadowblip.Input.CompositeDevice InterceptMode u 0 || true'
 Restart=on-failure
 RestartSec=3
 
