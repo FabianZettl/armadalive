@@ -32,6 +32,30 @@ class Target(unittest.TestCase):
         QTest.qWait(150)
         self.assertEqual(completed, [None])
 
+    def test_the_page_of_a_game_wins_over_what_is_highlighted(self):
+        from PySide6.QtQml import QJSEngine
+        engine = QJSEngine()
+        engine.evaluate("""
+            var leaf = {__reactFiber$x: {memoizedProps: {app: {appid: 993090, display_name: "Lossless Scaling"}}}}
+            var document = {querySelector: () => leaf}, ui = {BrowserWindow: null}, window = {}
+            ui.BrowserWindow = window
+            var steam = {SteamUIStore: {WindowStore: {SteamUIWindows: [ui]}},
+                         appStore: {GetAppOverviewByAppID: id => id === 1562430 ? {appid: id, display_name: "DREDGE"} : null}}
+            window.opener = steam""")
+
+        def seen(path):
+            engine.evaluate(f"ui.LocationPathName = {json.dumps(path)}")
+            result = engine.evaluate(steamui.FOCUS_JS)
+            self.assertFalse(result.isError(), result.toString())
+            return json.loads(result.toString()).get("appid")
+
+        self.assertEqual(seen("/library/app/1562430"), 1562430)
+        self.assertEqual(seen("/library/app/1562430/achievements"), 1562430)
+        self.assertEqual(seen("/library/home"), 993090)
+        self.assertEqual(seen("/library/app/5"), 993090)        # unknown to Steam
+        engine.evaluate("window.opener = null")                 # another Steam version
+        self.assertEqual(seen("/library/app/1562430"), 993090)
+
     def test_late_focus_reply_cannot_replace_the_current_selection(self):
         ui = steamui.SteamUi()
         self.addCleanup(delete_qobject, ui)

@@ -2,7 +2,7 @@
 
 Steam only opens that port while remote debugging is on: the file ~/.steam/steam/.cef-enable-remote-debugging (Decky Loader creates it) or
 the switch in Steam's developer settings. Read-only:
-the script only looks at which element has the gamepad focus and which app that element belongs to.
+the script only looks at whether a game's page is open, else at which element has the gamepad focus and which app that element belongs to.
 """
 import json, math, time, weakref
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Qt, QUrl, Signal
@@ -12,6 +12,12 @@ from shiboken6 import isValid
 
 LIST_URL = "http://127.0.0.1:8080/json"
 FOCUS_JS = """(() => {
+  try {                                       // a game's own page shows that game, whatever is highlighted on it
+    const steam = window.opener, ui = steam.SteamUIStore.WindowStore.SteamUIWindows.find(w => w.BrowserWindow === window);
+    const page = /^\\/library\\/app\\/([0-9]+)(\\/|$)/.exec(ui.LocationPathName);
+    const game = page && steam.appStore.GetAppOverviewByAppID(Number(page[1]));
+    if (game) return JSON.stringify({ appid: game.appid, name: game.display_name || "" });
+  } catch (_) {}
   const leaf = document.querySelector("[class~=gpfocus]");
   if (!leaf) return "{}";
   const key = Object.keys(leaf).find(k => k.startsWith("__reactFiber$"));
@@ -243,7 +249,7 @@ class SteamUi(QObject):
             return
         if not isinstance(app, dict):
             return
-        # an empty answer (a game's details page, a menu) keeps the last highlighted app: the screen must not fall back
+        # an empty answer (a menu, a running game) keeps the last highlighted app: the screen must not fall back
         # to the app grid while the user opens a game or it starts; only closing Big Picture clears the selection
         appid, name, screenshot = app.get("appid"), app.get("name", ""), app.get("screenshot", "")
         if (type(appid) is int and appid > 0 or isinstance(appid, str) and appid.startswith("ludo:")

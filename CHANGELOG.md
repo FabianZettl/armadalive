@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: a Steam menu over a running game changed the artwork** to whatever was last highlighted in the library. The game's own art now stays while the quick access or Steam menu is open.
+- **A game's page in Steam shows that game**, also when it was opened without highlighting it first or after leaving the game.
+
 ## 1.2.1
 
 - **Fix: melonDS and Azahar could not take over the bottom screen** (#43): the logo now holds still for 15 seconds when a game starts.
