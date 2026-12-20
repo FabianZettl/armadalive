@@ -31,6 +31,7 @@ touch(f"{ESDE}/gamelists/snes/gamelist.xml", """<gameList><game><path>./Super Ga
 <desc>A test game.</desc><rating>0.8</rating><releasedate>19951231T000000</releasedate><developer>Dev</developer>
 <genre>Platform</genre><players>1-2</players><playcount>6</playcount><gametime>7260</gametime></game></gameList>""")
 ROMS = "/run/media/armada/EXT/Emulation/roms"
+touch(f"{ESDE}/settings/es_settings.xml", f'<string name="ROMDirectory" value="{ROMS}" />')
 GAME = dict(event="game-select", system="snes", name="x", path=f"{ROMS}/snes/Super Game (EU).zip", t=1)
 
 

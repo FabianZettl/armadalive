@@ -431,5 +431,35 @@ class RunningGame(unittest.TestCase):
             self.assertEqual((game["system"], game["name"]), ("gbc", "Pokemon - Silver"))
 
 
+class RomDirectory(unittest.TestCase):
+    def setUp(self):
+        self.home = self.enterContext(tempfile.TemporaryDirectory())
+        self.card = self.home + "/card/roms"
+        self.enterContext(mock.patch.dict(os.environ, HOME=self.home))
+        self.enterContext(mock.patch.object(n, "ES", self.home + "/ES-DE"))
+        self.enterContext(mock.patch.object(n, "CARD_ROMS", self.card))
+
+    def setting(self, value):
+        touch(self.home + "/ES-DE/settings/es_settings.xml", f'<string name="ROMDirectory" value="{value}" />')
+
+    def test_without_a_setting_it_is_the_default_of_es_de(self):
+        self.assertEqual(n._rom_dir(), self.home + "/ROMs")     # no settings file yet
+        self.setting("")
+        self.assertEqual(n._rom_dir(), self.home + "/ROMs")
+
+    def test_the_card_is_used_only_where_there_is_no_default_folder(self):
+        self.setting("")
+        os.makedirs(self.card)
+        self.assertEqual(n._rom_dir(), self.card)
+        os.mkdir(self.home + "/ROMs")
+        self.assertEqual(n._rom_dir(), self.home + "/ROMs")
+
+    def test_the_setting_wins(self):
+        os.mkdir(self.home + "/ROMs")
+        os.makedirs(self.card)
+        self.setting("~/Games/")
+        self.assertEqual(n._rom_dir(), self.home + "/Games")
+
+
 if __name__ == "__main__":
     unittest.main()
