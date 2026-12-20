@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from armadalive import battery, commands, controls, gamescope, system
+from armadalive.devices import PROFILES
 from tests.common import app, QObject
 from tests.test_runtime import runtime_object, wait_for
 
@@ -103,6 +104,7 @@ class ControlChannels(unittest.TestCase):
             with self.subTest(channel=channel), self.backend() as obj, \
                     mock.patch.object(controls, "run", side_effect=OSError("unavailable")), \
                     mock.patch.object(controls, "_read", return_value=100), \
+                    mock.patch.object(controls, "_armada_backlight", return_value=""), \
                     mock.patch.object(controls, "_screenshot", side_effect=OSError("unavailable")), \
                     mock.patch.object(controls.privileged, "available", return_value=False):
                 completed, notices = [], []
@@ -240,6 +242,7 @@ class ControlChannels(unittest.TestCase):
         calls = []
         with self.backend() as obj, tempfile.TemporaryDirectory() as directory, \
                 mock.patch.object(controls, "_read", return_value=1000), \
+                mock.patch.object(controls, "_armada_backlight", return_value=""), \
                 mock.patch.object(controls.os.path, "expanduser", return_value=directory), \
                 mock.patch.object(controls, "run", side_effect=lambda *a: calls.append((a, threading.get_ident()))):
             obj.setBrightness("bottom", 0)
@@ -251,6 +254,52 @@ class ControlChannels(unittest.TestCase):
             self.assertEqual(by_name["wpctl"][-1], "1.00")
             self.assertTrue(by_name["spectacle"][-1].startswith(directory + "/armadalive-"))
             self.assertNotIn(threading.get_ident(), [t for _, t in calls])
+
+
+class Brightness(unittest.TestCase):
+    def test_backlights_are_names_and_not_paths(self):
+        names = [n for p in PROFILES.values() for n in (p.dsi_bottom, p.dsi_top) if n]
+        for name in names + [n for n in controls.BACKLIGHTS.values() if n]:
+            self.assertNotIn("/", name)
+
+    def set(self, dev, percent, *, available=True, error="", saved=True):
+        """Returns (helper calls, direct writes, error) of one slider change; Armada manages "low"."""
+        direct = []
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(controls, "SAVED_BOTTOM", directory if saved else directory + "/missing"), \
+                mock.patch.object(controls, "_armada_backlight", return_value="low"), \
+                mock.patch.object(controls, "_read", return_value=200), \
+                mock.patch.object(controls, "run", side_effect=lambda *a: direct.append(a[-2:])), \
+                mock.patch.object(controls.privileged, "available", return_value=available), \
+                mock.patch.object(controls.privileged, "run", return_value=error) as helper:
+            try:
+                controls._set_brightness(dev, percent)
+                raised = None
+            except RuntimeError as e:
+                raised = str(e)
+            return [c.args for c in helper.call_args_list], direct, raised
+
+    def test_the_bottom_screen_goes_through_armada(self):
+        self.assertEqual(self.set("low", 40), ([("bottom-brightness", 40)], [], None))
+        self.assertEqual(self.set("low", 0), ([("bottom-brightness", 3)], [], None))
+
+    def test_the_top_screen_is_written_directly(self):
+        self.assertEqual(self.set("high", 40), ([], [("high", "80")], None))
+
+    def test_a_change_armada_would_undo_is_reported(self):
+        self.assertEqual(self.set("low", 40, available=False), ([], [], "root helper missing"))
+        self.assertEqual(self.set("low", 40, error="refused")[1:], ([], "refused"))
+
+    def test_without_a_saved_value_a_direct_write_lasts(self):
+        self.assertEqual(self.set("low", 40, available=False, saved=False), ([], [("low", "80")], None))
+
+    def test_armadas_backlight_is_read_from_the_device_environment(self):
+        for text, name in (("A=1\nARMADA_SECONDARY_BACKLIGHT=ae94000.dsi.0\n", "ae94000.dsi.0"),
+                           ("ARMADA_SECONDARY_BACKLIGHT=''\n", ""), (None, "")):
+            controls._armada_backlight.cache_clear()
+            self.addCleanup(controls._armada_backlight.cache_clear)
+            with mock.patch.object(controls, "_out", return_value=text):
+                self.assertEqual(controls._armada_backlight(), name)
 
 
 class DisplayCommands(unittest.TestCase):

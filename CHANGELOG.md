@@ -4,6 +4,7 @@
 
 - **Fix: a Steam menu over a running game changed the artwork** to whatever was last highlighted in the library. The game's own art now stays while the quick access or Steam menu is open.
 - **A game's page in Steam shows that game**, also when it was opened without highlighting it first or after leaving the game.
+- **Fix: the brightness sliders did nothing** since 1.1.0, for either screen. The bottom one now also keeps its value: Armada restores its own saved brightness every two seconds, so ArmadaLive hands the change to Armada. This needs the new root helper: update it in Settings.
 
 ## 1.2.1
 

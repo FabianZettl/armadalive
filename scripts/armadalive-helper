@@ -9,11 +9,12 @@
     drop-caches
     wifi-powersave <on|off>
     charge-limit <50..100>
+    bottom-brightness <3..100>
 
 Edits /etc/armada/power-profiles.conf (the override armada-powerd layers over the factory file) and asks the daemon
 to reload it. ARMADALIVE_ETC, ARMADALIVE_NO_RELOAD and ARMADALIVE_RGB_ENV exist for tests.
 """
-import configparser, glob, os, re, subprocess, sys, tempfile
+import configparser, glob, json, os, re, socket, subprocess, sys, tempfile
 
 ETC = os.environ.get("ARMADALIVE_ETC", "/etc/armada")
 CONFIG = f"{ETC}/power-profiles.conf"
@@ -209,7 +210,26 @@ def op_charge_limit(args):
         die(f"the battery did not accept the limit ({e.strerror})")
 
 
-OPS = {"wifi-powersave": op_wifi_powersave, "charge-limit": op_charge_limit, "drop-caches": op_drop_caches, "rgb": op_rgb, "profile": op_profile, "fan-curve": op_fan_curve, "fan": op_fan, "reset": op_reset}
+def op_bottom_brightness(args):
+    """Ask Armada's settings service, which applies and saves it. Writing the backlight here would be undone by that service."""
+    if len(args) != 1:
+        die("bottom-brightness <3..100>")
+    request = {"action": "set_bottom_screen_brightness", "brightness": number(args[0], 3, 100)}
+    path = os.environ.get("ARMADALIVE_CONTROL_SOCKET", "/run/armada/control.sock")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(5)
+            s.connect(path)
+            s.sendall((json.dumps(request) + "\n").encode())
+            with s.makefile() as f:
+                reply = json.loads(f.readline(4096))
+    except (OSError, ValueError) as e:
+        die(f"Armada's settings service did not answer ({e})")
+    if not reply.get("ok"):
+        die(f"Armada did not accept the brightness ({reply.get('error', 'unknown error')})")
+
+
+OPS = {"bottom-brightness": op_bottom_brightness, "wifi-powersave": op_wifi_powersave, "charge-limit": op_charge_limit, "drop-caches": op_drop_caches, "rgb": op_rgb, "profile": op_profile, "fan-curve": op_fan_curve, "fan": op_fan, "reset": op_reset}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in OPS:
