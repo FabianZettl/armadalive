@@ -47,9 +47,11 @@ Item {
             const v = mx / track.width
             s.shown = Math.max(s.minimum, Math.min(1, v > 0.97 ? 1 : v))
         }
+        // a sheet's Flickable would otherwise take the touch over as soon as the finger drifts up or down, cancelling the drag
+        preventStealing: true
         onPressed: mouse => { Gesture.hold(true); set(mouse.x) }
         onPositionChanged: mouse => set(mouse.x)
         onReleased: { Gesture.hold(false); s.committed(s.shown) }
-        onCanceled: Gesture.hold(false)
+        onCanceled: { Gesture.hold(false); s.shown = s.value }   // nothing was sent: show the real value again
     }
 }

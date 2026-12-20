@@ -243,6 +243,26 @@ class Guard(SettingsTestCase):
                                       ("rgb", "true", "FF0000", 25, 70, "true", 60)])
         self.assertFalse(backend.pending["active"])
 
+    def test_the_led_slider_sets_the_maximum_while_following_the_screen(self):
+        """Armada ignores `brightness` while the LEDs follow the screen brightness: the slider has to move `maxBrightness`."""
+        backend = self.make()   # read_rgb: linkBrightness on, maxBrightness 60
+        backend.setRgbLevel(80)
+        self.wait_idle(backend)
+        self.assertEqual(self.calls[-1], ("rgb", "true", "FFFFFF", 25, 70, "true", 80))
+
+    def test_the_led_slider_sets_the_brightness_when_fixed(self):
+        backend = self.make()
+        backend._data["rgb"] = dict(backend._data["rgb"], linkBrightness=False, brightness=30, color="00FF00")
+        backend.setRgbLevel(75)
+        self.wait_idle(backend)
+        self.assertEqual(self.calls[-1], ("rgb", "true", "00FF00", 75, 70, "false", 75))
+
+    def test_following_the_screen_can_be_switched(self):
+        backend = self.make()
+        backend.setRgbLink(False)
+        self.wait_idle(backend)
+        self.assertEqual(self.calls[-1], ("rgb", "true", "FFFFFF", 25, 70, "false", 60))
+
     def test_a_change_starts_the_countdown_and_confirming_keeps_it(self):
         backend = self.make()
         backend.setProfileOption("balanced", "cpu_governor", "performance")

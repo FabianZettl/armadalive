@@ -12,7 +12,7 @@ QtObject {
         "CURRENT FPS": "AKTUELLE FPS", "TEMP": "TEMP", "FAN": "LÜFTER",
         "Clear RAM": "RAM leeren", "Stick LEDs": "Stick-LEDs", "Wi-Fi": "WLAN", "Airplane": "Flugmodus", "Sound": "Ton",
         "Muted": "Stumm", "Auto": "Auto",
-        "Brightness": "Helligkeit", "Top screen": "Oberer Bildschirm", "Bottom screen": "Unterer Bildschirm",
+        "Brightness": "Helligkeit", "Max brightness": "Max. Helligkeit", "Follow screen": "Bildschirm folgen", "Fixed": "Fest", "Top screen": "Oberer Bildschirm", "Bottom screen": "Unterer Bildschirm",
         "Volume": "Lautstärke", "Output": "Ausgabe",
         "This game has no manual.": "Für dieses Spiel gibt es kein Handbuch.",
         "This game has no cheats.": "Für dieses Spiel gibt es keine Cheats.",
