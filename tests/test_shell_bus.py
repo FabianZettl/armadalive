@@ -29,6 +29,38 @@ class FindBus(unittest.TestCase):
         self.assertIsNone(self.find([], {"unix:path=/run/user/1000/bus": "org.freedesktop.Notifications"}))
 
 
+class Fill(unittest.TestCase):
+    def fill(self, loaded):
+        calls = []
+        with mock.patch.object(shell, "_kb", side_effect=lambda *a: calls.append(a) or (loaded if "loadScript" in a else "")), \
+                mock.patch.object(shell.time, "sleep"):
+            shell.fill_screen()
+        return calls
+
+    def test_the_script_is_loaded_run_and_unloaded(self):
+        calls = self.fill("i 7")
+        self.assertTrue(os.path.isfile(calls[0][-2]), calls[0])
+        self.assertIn("loadScript", calls[0])
+        self.assertEqual(calls[1], ("call", "org.kde.KWin", "/Scripting/Script7", "org.kde.kwin.Script", "run"))
+        self.assertIn("unloadScript", calls[2])
+
+    def test_a_script_that_is_still_loaded_is_removed_and_not_run(self):
+        for answer in ("i -1", ""):
+            calls = self.fill(answer)
+            self.assertEqual(len(calls), 2)
+            self.assertIn("unloadScript", calls[1])
+
+    def test_the_window_stays_small_while_the_on_screen_keyboard_is_wanted(self):
+        backend = shell.Shell()
+        with mock.patch.object(shell, "_cached_bus", return_value="x"), mock.patch.object(backend, "_queue") as queue:
+            backend._desired = True
+            backend.fill()
+            queue.assert_not_called()
+            backend._desired = False
+            backend.fill()
+            queue.assert_called_once_with(fill=True)
+
+
 class Keyboard(unittest.TestCase):
     def test_failed_visibility_query_does_not_toggle_keyboard(self):
         with mock.patch.object(shell, "_kb", return_value="") as dbus:

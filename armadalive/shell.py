@@ -119,6 +119,20 @@ def keyboard_hide():
     _kb("set-property", *KB, "active", "b", "false")
 
 
+def fill_screen():
+    """Plasma Mobile maximizes every new window between its two bars. When that meets our own change to fullscreen, KWin calls the window
+    fullscreen but leaves it at the smaller size, and Qt cannot tell; KWin itself can put it right."""
+    name = "armadalive-fill"
+    scripting = ["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting"]
+    loaded = _kb("call", *scripting, "loadScript", "ss", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fill.js"), name).split()
+    if len(loaded) != 2 or not loaded[1].isdigit():     # -1: still loaded from an attempt that was cut off
+        _kb("call", *scripting, "unloadScript", "s", name)
+        return
+    _kb("call", "org.kde.KWin", f"/Scripting/Script{loaded[1]}", "org.kde.kwin.Script", "run")
+    time.sleep(0.5)     # it runs in its own time, and unloading would stop it
+    _kb("call", *scripting, "unloadScript", "s", name)
+
+
 class Shell(QObject):
     keyboardChanged = Signal()
 
@@ -128,7 +142,7 @@ class Shell(QObject):
         self._desired = False
         self._generation = 0
         self._lock = threading.Lock()
-        self._busy = self._reconcile = self._raise_window = self._probe = False
+        self._busy = self._reconcile = self._raise_window = self._probe = self._fill = False
         timer = QTimer(self)
         timer.timeout.connect(self._tick)
         timer.start(800)
@@ -143,12 +157,13 @@ class Shell(QObject):
             probe = time.monotonic() >= _probe_after
         self._queue(reconcile=self._pinned, probe=probe)
 
-    def _queue(self, reconcile=False, activate=False, probe=False):
+    def _queue(self, reconcile=False, activate=False, probe=False, fill=False):
         with self._lock:
             self._reconcile |= reconcile
             self._raise_window |= activate
             self._probe |= probe
-            if self._busy or not (self._reconcile or self._raise_window or self._probe):
+            self._fill |= fill
+            if self._busy or not (self._reconcile or self._raise_window or self._probe or self._fill):
                 return
             self._busy = True
         threading.Thread(target=self._drain, daemon=True).start()
@@ -156,9 +171,9 @@ class Shell(QObject):
     def _drain(self):
         while True:
             with self._lock:
-                reconcile, activate, probe = self._reconcile, self._raise_window, self._probe
-                self._reconcile = self._raise_window = self._probe = False
-                if not (reconcile or activate or probe):
+                reconcile, activate, probe, fill = self._reconcile, self._raise_window, self._probe, self._fill
+                self._reconcile = self._raise_window = self._probe = self._fill = False
+                if not (reconcile or activate or probe or fill):
                     self._busy = False
                     return
                 desired, generation = self._desired, self._generation
@@ -172,6 +187,8 @@ class Shell(QObject):
                 activate_window()
             elif probe:
                 session_bus()
+            if fill:
+                fill_screen()
 
     def _current(self, generation):
         with self._lock:
@@ -205,6 +222,12 @@ class Shell(QObject):
     def hasKwin(self):
         """Use the last worker discovery so controller input never waits for busctl."""
         return _cached_bus() is not None
+
+    @Slot()
+    def fill(self):
+        """Take the whole screen, except while the on-screen keyboard is wanted: KWin makes the window smaller for it."""
+        if not self._desired and self.hasKwin():
+            self._queue(fill=True)
 
     @Slot()
     def activate(self):
