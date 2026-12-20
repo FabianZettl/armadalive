@@ -21,7 +21,7 @@ def _empty_fields():
 
 
 def _pictures(system, base, kind):
-    folder = glob.escape(f"{nowplaying.MEDIA}/{system}/{kind}/")
+    folder = glob.escape(f"{nowplaying.media_dir()}/{system}/{kind}/")
     paths = glob.glob(folder + glob.escape(base) + ".*") or glob.glob(folder + glob.escape(os.path.basename(base)) + ".*")
     return [QUrl.fromLocalFile(p).toString() for p in sorted(paths)]
 

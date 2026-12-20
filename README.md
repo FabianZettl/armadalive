@@ -119,7 +119,8 @@ the app can do it for you, and a note on what you lose if you skip it:
    share-like icon takes its place and no longer reaches Steam as the L5 back button. The override lives in `/etc`, so after an OS rollback run it again. Undo with
    `sudo ~/.local/share/armadalive/scripts/ayn-button.sh --remove`.
 3. **ES-DE**: in ES-DE press START, open *Other Settings* and turn on **Custom Event Scripts** and **Browsing Custom Event
-   Scripts**, and scrape media. `install.sh` has already put its hooks in `~/ES-DE/scripts`. Without this, ArmadaLive still sees running
+   Scripts**. For logos and backgrounds also run *Scraper* in the same menu, with *Marquee (wheel) images* and *Fan art images* turned
+   on under *Content Settings*. `install.sh` has already put its hooks in `~/ES-DE/scripts`. Without this, ArmadaLive still sees running
    emulators and Steam, but not what you scroll through in ES-DE.
 4. **Steam**: the highlighted app in Big Picture is read through Steam's local debug port. Turn on *CEF Remote Debugging* in Steam's
    developer settings, or install Decky Loader, then restart Steam. Without it, Steam games are still followed while they run.

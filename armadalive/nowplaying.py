@@ -1,5 +1,5 @@
 """What is being played right now: follows ES-DE through the state file its event hook writes."""
-import glob, json, os, random, re, time
+import glob, html, json, os, random, re, time
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
@@ -218,17 +218,28 @@ def read_cheats(path):
             for k in sorted(kv, key=lambda k: int(re.search(r"\d+", k).group())) if k.endswith("_desc")]
 
 
-def _rom_dir():
-    """ES-DE's ROM directory: its setting, else ~/ROMs like ES-DE itself; the folder on the card only where there is no ~/ROMs."""
+def _directory_setting(name):
+    """A folder from ES-DE's settings; empty when it is not set."""
     try:
         with open(ES + "/settings/es_settings.xml", encoding="utf-8") as settings:
-            value = re.search(r'name="ROMDirectory" value="([^"]*)"', settings.read()).group(1)
+            value = re.search(rf'name="{name}" value="([^"]*)"', settings.read()).group(1)
     except (OSError, AttributeError):
-        value = ""
-    if not value:
-        home = os.path.expanduser("~/ROMs")
-        return CARD_ROMS if not os.path.isdir(home) and os.path.isdir(CARD_ROMS) else home
-    return os.path.expanduser(value).rstrip("/")
+        return ""
+    return os.path.expanduser(html.unescape(value)).rstrip("/")
+
+
+def _rom_dir():
+    """ES-DE's ROM directory: its setting, else ~/ROMs like ES-DE itself; the folder on the card only where there is no ~/ROMs."""
+    value = _directory_setting("ROMDirectory")
+    if value:
+        return value
+    home = os.path.expanduser("~/ROMs")
+    return CARD_ROMS if not os.path.isdir(home) and os.path.isdir(CARD_ROMS) else home
+
+
+def media_dir():
+    """Where ES-DE keeps scraped media: its MediaDirectory setting, else downloaded_media."""
+    return _directory_setting("MediaDirectory") or MEDIA
 
 def _custom_folders(root, definitions):
     return [(_system_folder(system, root, definition), system, frozenset(definition.get("extensions", ())))
@@ -474,8 +485,10 @@ def _esde_selection(event):
     return out, request
 
 def _game_art(system, relative):
+    root = media_dir()
+
     def media(kind):
-        folder = glob.escape(f"{MEDIA}/{system}/{kind}/")
+        folder = glob.escape(f"{root}/{system}/{kind}/")
         return _first(folder + glob.escape(relative) + ".*") or _first(folder + glob.escape(os.path.basename(relative)) + ".*")
 
     return dict(logo=_url(media("marquees")), fanart=_url(media("fanart") or media("screenshots")), manual=_url(media("manuals")))
@@ -498,7 +511,7 @@ def _read_metadata(request):
         fields = _steam_art(*args)
     else:
         system, seed = args
-        fan = sorted(glob.glob(glob.escape(f"{MEDIA}/{system}/fanart") + "/*"))
+        fan = sorted(glob.glob(glob.escape(f"{media_dir()}/{system}/fanart") + "/*"))
         fields = dict(logo=_url(_system_logo(system)), fanart=_url(random.Random(seed).choice(fan) if fan else ""))
     return request, fields
 

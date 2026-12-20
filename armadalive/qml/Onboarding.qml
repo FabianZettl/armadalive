@@ -35,7 +35,7 @@ Rectangle {
           why: Tr.t("A tap on the AYN button brings ArmadaLive up or sends it away. Setting it up restarts InputPlumber, so the controllers reconnect for a moment."),
           lose: Tr.t("Without it: open ArmadaLive from the taskbar or the app launcher instead.") },
         { id: "esde", title: "ES-DE", ok: check("hooks") && check("events"),
-          why: Tr.t("ArmadaLive shows the game you are in (logo, background, manual) from ES-DE. For that, ES-DE needs two settings: START, Other Settings, then turn on Custom Event Scripts and Browsing Custom Event Scripts. Scrape the media there too."),
+          why: Tr.t("ArmadaLive shows the game you are in (logo, background, manual) from ES-DE. For that, ES-DE needs two settings: START, Other Settings, then turn on Custom Event Scripts and Browsing Custom Event Scripts. For logos and backgrounds, also run START, Scraper there."),
           lose: Tr.t("Without it: the Game page stays empty for ES-DE games, and the Info page has no pictures.") },
         { id: "steam", title: "Steam", ok: check("steam"),
           why: Tr.t("To show the game you highlight in Steam's Big Picture, ArmadaLive talks to Steam's remote debugging. Turn on CEF Remote Debugging in Steam's developer settings, or install Decky Loader, then restart Steam."),
@@ -119,9 +119,9 @@ Rectangle {
                         spacing: 2
                         Row {
                             spacing: 10
-                            Rectangle { width: 12; height: 12; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: modelData.ok ? Theme.accent : Theme.hot }
+                            Rectangle { width: 12; height: 12; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: modelData.ok ? Theme.accent : modelData.optional === true ? Theme.warm : Theme.hot }
                             Text { color: Theme.text; font.pixelSize: 15
-                                   text: ({ helper: Tr.t("Root helper"), ayn: Tr.t("AYN button"), hooks: Tr.t("ES-DE hooks"), events: Tr.t("ES-DE event scripts"), media: Tr.t("ES-DE media"), steam: Tr.t("Steam Big Picture link"), gamescope: Tr.t("FPS source") })[modelData.id] }
+                                   text: ({ helper: Tr.t("Root helper"), ayn: Tr.t("AYN button"), hooks: Tr.t("ES-DE hooks"), events: Tr.t("ES-DE event scripts"), media: Tr.t("Game artwork (optional)"), steam: Tr.t("Steam Big Picture link"), gamescope: Tr.t("FPS source") })[modelData.id] }
                         }
                         Text { visible: !modelData.ok && modelData.hint !== undefined; x: 22; width: parent.width - 22; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: Tr.t(modelData.hint || "") }
                     }
