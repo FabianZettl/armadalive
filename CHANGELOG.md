@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - **Keyboard for Steam is off by default:** Steam's own on-screen keyboard stays as it is until you switch this on in Settings.
 - **Fix: a Steam menu over a running game changed the artwork** to whatever was last highlighted in the library. The game's own art now stays while the quick access or Steam menu is open.
