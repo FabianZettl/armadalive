@@ -35,7 +35,9 @@ Window {
     readonly property real u: Math.min(width / 620, height / 540)
     // status line and bar slide in on the game page only when the user swipes up
     property bool peek: false
-    readonly property bool chrome: !home || peek
+    // not over the app grid (no game running): its touches lock the swipe that brings them back, and the grid has room for them
+    readonly property bool bare: home && now.kind !== "idle"
+    readonly property bool chrome: !bare || peek
 
     // the screen dims a little after 10 s without a touch; the next touch wakes it (and does nothing else)
     property bool dimmed: false
@@ -217,10 +219,10 @@ Window {
     Item {
         id: body
         enabled: win.pageInteractive
-        anchors { left: parent.left; right: parent.right; top: win.home ? parent.top : status.bottom; bottom: win.home ? parent.bottom : (mediaBar.visible ? mediaBar.top : nav.top) }
+        anchors { left: parent.left; right: parent.right; top: win.bare ? parent.top : status.bottom; bottom: win.bare ? parent.bottom : (mediaBar.visible ? mediaBar.top : nav.top) }
         clip: true
         Loader {
-            anchors { fill: parent; leftMargin: win.home ? 0 : 12 * win.u; rightMargin: win.home ? 0 : 12 * win.u; topMargin: win.home ? 0 : 6 * win.u; bottomMargin: win.home ? 0 : 6 * win.u }
+            anchors { fill: parent; leftMargin: win.bare ? 0 : 12 * win.u; rightMargin: win.bare ? 0 : 12 * win.u; topMargin: win.bare ? 0 : 6 * win.u; bottomMargin: win.bare ? 0 : 6 * win.u }
             source: win.current.file
             onLoaded: if ("presentationActive" in item)
                 item.presentationActive = Qt.binding(() => win.presentationActive)
@@ -243,7 +245,7 @@ Window {
         DragHandler {
             target: null
             xAxis.enabled: false
-            enabled: win.home && !Gesture.locked
+            enabled: win.bare && !Gesture.locked
             onActiveChanged: {
                 if (active || Gesture.locked) return
                 const dy = centroid.position.y - centroid.pressPosition.y
@@ -260,7 +262,7 @@ Window {
         height: 34 * win.u
         y: win.chrome ? 0 : -height - 4
         Behavior on y { NumberAnimation { duration: Theme.dur(180); easing.type: Theme.ease } }
-        color: win.home ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7) : "transparent"
+        color: win.bare ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7) : "transparent"
         Text {
             id: clock
             x: 24 * win.u
