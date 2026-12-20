@@ -166,6 +166,8 @@ Window {
         // a tap toggles: in front it goes to the background (so a dual-screen game on this screen shows), otherwise it comes up.
         // Going away waits for the release, because holding the button turns the screen off and must not hide the window first.
         function onPressed() {
+            // the bottom panel itself is dark (not this app's screen off): bringing it back is all this press does
+            if (bottomScreen.recover()) { win.pressWasFront = false; win.pressWasBlanked = true; return }
             win.pressWasBlanked = win.blanked
             win.pressWasFront = shell.hasKwin() && win.active && win.visible && !win.blanked && win.visibility !== Window.Minimized
             if (!win.pressWasFront) win.bringUp()
