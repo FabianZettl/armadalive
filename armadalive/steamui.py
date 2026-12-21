@@ -53,6 +53,7 @@ class _Discovery(QObject):
         self._waiters = []
 
     def request(self, shared, done):
+        """shared: True for SharedJSContext, False for Big Picture, or a function that picks a page's URL from the list."""
         self._waiters.append((shared, done))
         if len(self._waiters) > 1:
             return
@@ -84,7 +85,7 @@ class _Discovery(QObject):
             reply.deleteLater()
             waiting, self._waiters = self._waiters, []
             for use_shared, callback in waiting:
-                callback(_target(pages, use_shared))
+                callback(use_shared(pages) if callable(use_shared) else _target(pages, use_shared))
 
         reply.readyRead.connect(limit_size)
         reply.finished.connect(finish)
@@ -104,8 +105,9 @@ _live = set()
 MAX_EVALS = 8
 
 
-def eval_js(expression, done, timeout=30000, *, valid=None, deadline=None):
-    """Dispatch by the monotonic deadline, then wait up to timeout ms for the result."""
+def eval_js(expression, done, timeout=30000, *, valid=None, deadline=None, target=True):
+    """Dispatch by the monotonic deadline, then wait up to timeout ms for the result.
+    target: the page to run in, as for _Discovery.request (SharedJSContext by default)."""
     if len(_live) >= MAX_EVALS:
         QTimer.singleShot(0, lambda: done(None))
         return
@@ -170,7 +172,7 @@ def eval_js(expression, done, timeout=30000, *, valid=None, deadline=None):
     _live.add(ws)
     timer.timeout.connect(lambda: finish(None))
     timer.start(max(0, math.ceil((send_deadline - time.monotonic()) * 1000)))
-    _discover(True, discovered)
+    _discover(target, discovered)
 
 
 class SteamUi(QObject):

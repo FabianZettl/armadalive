@@ -133,6 +133,10 @@ def exercise(case):
         def request(self, source, active):
             self.requests.append((source, active))
 
+        @Slot(bool)
+        def setActive(self, on):
+            self.requests.append(on)
+
         @Slot(QObject)
         def watch(self, _):
             self.watched = True
@@ -225,7 +229,7 @@ def exercise(case):
         "ludo": Backend({"phase": "", "title": ""}),
     }
     for name in ("activity", "apps", "artwork", "ayn", "battery", "controls", "emulatorControl", "health",
-                 "media", "onboarding", "padKeys", "rules", "settings", "steamKeyboard", "steamShortcuts", "system", "tasks",
+                 "media", "onboarding", "padKeys", "rules", "settings", "steamAccent", "steamKeyboard", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
     from armadalive.keyboard import Keyboard
@@ -341,6 +345,19 @@ def exercise(case):
         window.showNormal()
         assert loaded.property("presentationActive")
         assert artwork.requests[-1] == ("", True)
+        # "Accent from Steam" reads Steam only while shown, and never for "Follow game", which makes its own palette
+        steam_accent, ui = backends["steamAccent"], backends["ui"]
+        assert True not in steam_accent.requests
+        ui.value = dict(ui.value, theme="stock", steamAccent=True)
+        ui.changed.emit()
+        assert steam_accent.requests[-1] is True
+        window.setProperty("blanked", True)
+        assert steam_accent.requests[-1] is False
+        window.setProperty("blanked", False)
+        assert steam_accent.requests[-1] is True
+        ui.value = dict(ui.value, steamAccent=False)
+        ui.changed.emit()
+        assert steam_accent.requests[-1] is False
     elif case == "steam":
         steam = backends["steamKeyboard"]
         assert steam.commands == [False], steam.commands        # an ordinary window on the desktop leaves Steam alone
