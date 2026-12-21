@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
-- **The AYN button comes up over dual-screen apps** (Android games with a second screen) that cover all of Plasma; the next press shows the app again.
-- **The tile pages on System slide**: they follow the finger and glide into place instead of changing at once.
+- **New setting: Accent from Steam** (#44, thanks yunake): the accent follows Steam's interface, so the Decky CSS Loader theme in use. Off by default.
+- **Fix: 0 W on the Systems tab** when USB powers the Thor (#61, thanks yunake); the gauge now shows tenths of a watt.
+- **The AYN button comes up over dual-screen apps** (#60, thanks Squeaks72; Android games with a second screen) that cover all of Plasma; the next press shows the app again.
+- **The tile pages on System slide** (#60): they follow the finger and glide into place instead of changing at once.
 
 ## 1.3.0
 
