@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New: Library tab on the Apps page**: one folder per ES-DE system that has games, with the system's picture from your ES-DE theme. Tap one to see its games, tap a game to start it. No setup needed.
+
 ## 1.4.0
 
 - **New setting: Accent from Steam** (#44, thanks yunake): the accent follows Steam's interface, so the Decky CSS Loader theme in use. Off by default.

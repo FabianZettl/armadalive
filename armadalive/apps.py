@@ -479,6 +479,11 @@ class Apps(QObject):
     def slots(self):
         return [self._entry(self._slots[index]) for index in self._visible_slots()] + [{}]   # the last, empty tile adds one
 
+    @Property("QVariant", notify=changed)
+    def systemFolders(self):
+        """Every ES-DE system that has games, as a folder tile: the Library tab."""
+        return [self._entry("smart:esde:" + system) for system in self._systems]
+
     @Slot(result="QVariant")
     def catalog(self):
         return [dict(row) for row in self._catalog_rows]

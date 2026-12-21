@@ -5,6 +5,7 @@ import QtQuick.Window
 Item {
     id: grid
     enabled: !apps.layoutEditingBlocked
+    property bool library: false    // the Library tab: one folder per ES-DE system, nothing to pick or rearrange
     property int picking: -1
     property int pickingLayoutSlot: -1
     function pick(position, hasPin) {
@@ -14,7 +15,7 @@ Item {
     property string opened: ""      // the folder whose view is open
     onOpenedChanged: Gesture.hold(opened !== "")
     readonly property var win: Window.window || ({ width: width, height: height })
-    readonly property var slots: apps.slots
+    readonly property var slots: library ? apps.systemFolders : apps.slots
     // Touching the grid or the picker locks the page swipe from touch-down, as the dashboard's cards do; while the picker is open
     // the swipe stays locked, so scrolling its tabs or list can never turn the page and close it.
     onPickingChanged: Gesture.hold(picking >= 0)
@@ -200,7 +201,7 @@ Item {
                         else if (app.id) { launched.start(); apps.launchId(app.id) }
                         else grid.pick(index, false)
                     }
-                    onPressAndHold: grid.pick(index, !!app.id)
+                    onPressAndHold: if (!grid.library) grid.pick(index, !!app.id)
                 }
             }
         }

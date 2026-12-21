@@ -50,6 +50,7 @@ belongs to its owners; ArmadaLive does not ship any of it. The play time, folder
 **Launch things**
 - An **Apps** page with a grid of covers that scrolls sideways: desktop apps (they open on the bottom screen), Steam games and
   shortcuts, and ES-DE games, which start on the main screen. The picker has a search and a tab per ES-DE system.
+- A **Library** tab on the Apps page lists every ES-DE system that has games as a folder, Cocoon style; tap one to open it.
 - **Folders**: your own (press and hold, *Add to folder*), plus smart folders that fill themselves: *Recently played*,
   *Favorites*, *Steam* and one per ES-DE system, with the system's picture from your current ES-DE theme. Every folder has a
   *Random* button; a dice tile starts any game.

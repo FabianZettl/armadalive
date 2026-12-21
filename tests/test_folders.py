@@ -86,6 +86,10 @@ class Folders(unittest.TestCase):
         self.assertEqual(a.slots[0]["name"], "Super Nintendo")
         self.assertEqual([i["name"] for i in a.folderItems("smart:esde:snes")], ["A", "B"])
 
+    def test_the_library_lists_every_system_that_has_games_without_being_assigned(self):
+        a = self.make()
+        self.assertEqual([(i["id"], i["name"], i["count"]) for i in a.systemFolders], [("smart:esde:snes", "Super Nintendo", 2)])
+
     def test_recently_played_resolves_history_entries_to_what_can_be_started(self):
         rows = [("snes/B", dict(path="/roms/snes/B.sfc", last=3)), ("steam/10", dict(path="", last=2)), ("snes/Gone", dict(path="/roms/snes/Gone.sfc", last=1))]
         a = self.make(rows)
