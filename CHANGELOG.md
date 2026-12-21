@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The AYN button comes up over dual-screen apps** (Android games with a second screen) that cover all of Plasma; the next press shows the app again.
+- **The tile pages on System slide**: they follow the finger and glide into place instead of changing at once.
+
 ## 1.3.0
 
 **Update the root helper in Settings** after installing (brightness and stick LEDs need the new one).
