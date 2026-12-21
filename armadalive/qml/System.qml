@@ -206,7 +206,7 @@ Item {
             property real cell: width / 4
             Ring { width: parent.cell; height: parent.height; value: page.st.cpuGhz / page.st.cpuMaxGhz; text: page.st.cpuGhz.toFixed(2); unit: "GHz"; label: "CPU"; tint: Theme.heat(page.st.cpu, 20, 95) }
             Ring { width: parent.cell; height: parent.height; value: page.st.gpuMhz / page.st.gpuMax; text: page.st.gpuMhz; unit: "MHz"; label: "GPU" }
-            Ring { width: parent.cell; height: parent.height; value: page.st.watts / 20; text: Math.round(page.st.watts); unit: "W"; label: "PWR" }
+            Ring { width: parent.cell; height: parent.height; value: page.st.watts / 20; text: page.st.watts.toFixed(1); unit: "W"; label: "PWR" }
             Ring { width: parent.cell; height: parent.height; value: page.st.ramUsed / page.st.ramTotal; text: page.st.ramUsed.toFixed(1); unit: "GB"; label: "RAM"; tint: Theme.heat(page.st.ramUsed / page.st.ramTotal * 100, 40, 95) }
         }
     }

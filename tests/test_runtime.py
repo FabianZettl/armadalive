@@ -276,8 +276,17 @@ class Runtime(unittest.TestCase):
             self.assertIsNone(media.Media._read())
 
 
+    def test_device_power_accounts_for_usb_and_battery_flow(self):
+        usb = {"online": "1", "current_now": "1500000", "voltage_now": "5000000"}
+        with mock.patch.object(system, "_read", side_effect=lambda path: usb.get(path.split("/")[-1], "")):
+            self.assertEqual(system._device_watts("Full", 0, 4400000), 7.5)
+            self.assertEqual(system._device_watts("Charging", 1000000, 4000000), 3.5)
+            self.assertEqual(system._device_watts("Discharging", -1000000, 4000000), 11.5)
+            usb["online"] = "0"
+            self.assertEqual(system._device_watts("Discharging", -1000000, 4000000), 4)
+
     def test_hidden_system_keeps_power_and_battery_samples_live(self):
-        sample = [(100, 200), 100000, 4000000, 1000000, 2000000, False, 60]
+        sample = [(100, 200), 100000, 0.4, 1000000, 2000000, False, 60]
         power = {"Temperature": 40}
         with mock.patch.object(system, "_essential", side_effect=lambda: tuple(sample)), \
                 mock.patch.object(system, "_power_state", side_effect=lambda: dict(power)), \
