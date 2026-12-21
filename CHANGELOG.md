@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
 
 - **New: Library tab on the Apps page**: one folder per ES-DE system that has games, with the system's picture from your ES-DE theme. Tap one to see its games, tap a game to start it. No setup needed.
 
