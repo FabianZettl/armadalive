@@ -193,6 +193,34 @@ Item {
         text: "▶ " + root.formatPlaytime(root.s.playtime || 0)
     }
 
+    // The time, at a glance, while a game runs (Settings > Clock on the game page). The status line has its own clock,
+    // so this one steps aside while the status line is shown. It changes once a minute and never while the screen holds
+    // still for a starting game or is not shown, so it does not get in the way of #43.
+    readonly property bool clockOn: ui.state.gameClock === true && !idle
+    readonly property bool clockQuiet: !presentationActive || hold.running
+    property string time: ""
+    function tick() {
+        time = Qt.formatTime(new Date(), "hh:mm")
+        const now = new Date()
+        clockTimer.interval = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50   // just after the next full minute
+    }
+    onClockOnChanged: if (clockOn && !clockQuiet) tick()
+    onClockQuietChanged: if (clockOn && !clockQuiet) tick()
+    Timer { id: clockTimer; running: root.clockOn && !root.clockQuiet; repeat: true; onTriggered: root.tick() }
+    Text {
+        anchors { top: parent.top; right: parent.right; topMargin: 18; rightMargin: 26 }
+        opacity: root.clockOn && root.time !== "" && !(Window.window && Window.window.chrome) ? 0.9 : 0
+        visible: opacity > 0.01
+        Behavior on opacity { enabled: root.presentationActive; NumberAnimation { duration: 180 } }
+        color: Theme.text
+        style: Text.Raised
+        styleColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.6)
+        font.pixelSize: 30
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }    // even digits, so the clock does not shift sideways as the minutes change
+        text: root.time
+    }
+
     AppGrid {
         anchors.fill: parent
         opacity: idle ? 1 : 0
