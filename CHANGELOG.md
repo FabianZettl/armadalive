@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New: clock on the game page**: Settings > General > *Clock on the game page* shows the time in the top right corner while a game is in front, where the status line is hidden. Off by default.
+
 ## 1.4.1
 
 - **New: Library tab on the Apps page**: one folder per ES-DE system that has games, with the system's picture from your ES-DE theme. Tap one to see its games, tap a game to start it. No setup needed.

@@ -6,7 +6,7 @@ from . import persistence
 CONFIG = os.path.expanduser("~/.config/armadalive/ui.json")
 
 
-DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100, keyboardPad=True, steamKeyboard=False, swipe=True, steamAccent=False)
+DEFAULTS = dict(theme="stock", accent="", lang="en", animate=True, gameClock=False, dim=True, close=True, heat=85, apps=True, ledFollow=True, onboarded=True, scale=100, keyboardPad=True, steamKeyboard=False, swipe=True, steamAccent=False)
 
 SCALES = (100, 125, 150, 175)   # shortcut: four fixed steps, a free slider is not worth it until someone asks
 
@@ -143,6 +143,13 @@ class UiSettings(persistence.OwnerWriter, QObject):
         if self._writes_paused:
             return
         self._s["animate"] = bool(on)
+        self._save()
+
+    @Slot(bool)
+    def setGameClock(self, on):
+        if self._writes_paused:
+            return
+        self._s["gameClock"] = bool(on)
         self._save()
 
     @Slot(int)

@@ -170,6 +170,12 @@ Item {
                     onToggled: ui.setAnimate(page.look.animate === false)
                 }
                 Setting {
+                    title: Tr.t("Clock on the game page")
+                    label: page.look.gameClock === true ? Tr.t("On") : Tr.t("Off")
+                    on: page.look.gameClock === true
+                    onToggled: ui.setGameClock(page.look.gameClock !== true)
+                }
+                Setting {
                     title: Tr.t("Dim after 10 s")
                     label: page.look.dim === false ? Tr.t("Off") : Tr.t("On")
                     on: page.look.dim !== false
