@@ -142,17 +142,25 @@ Window {
     readonly property bool steamAccentOn: ui.state.steamAccent === true && ui.state.theme !== "follow"
     readonly property bool steamAccentActive: presentationActive && steamAccentOn
     onSteamAccentActiveChanged: steamAccent.setActive(steamAccentActive)
+    // SteamU Day, Grey and Black follow the look SteamU has (Light, Grey, Black) while it runs.
+    readonly property bool steamuTheme: ui.state.theme === "steamu" || ui.state.theme === "steamugrey" || ui.state.theme === "steamublack"
+    readonly property bool steamuModeActive: presentationActive && steamuTheme
+    onSteamuModeActiveChanged: steamuMode.setActive(steamuModeActive)
+    readonly property string shownTheme: steamuTheme && ({clair: "steamu", gris: "steamugrey", noir: "steamublack"})[steamuMode.color] || ui.state.theme
+    onShownThemeChanged: applyTheme()
     function applyTheme() {
-        Theme.apply(ui.state.theme, ui.state.theme === "follow" ? followColor : steamAccentOn ? steamAccent.color : ui.state.accent, steamAccentOn)
+        Theme.apply(shownTheme, ui.state.theme === "follow" ? followColor : steamAccentOn ? steamAccent.color : ui.state.accent, steamAccentOn)
         ui.applyFont(Theme.fontFamily)
     }
     onFollowColorChanged: applyTheme()
     Connections { target: steamAccent; function onChanged() { win.applyTheme() } }
+    Connections { target: steamuMode; function onChanged() { win.applyTheme() } }
     Component.onCompleted: {
         if (dimEnabled) idle.start()
         applyVisibility()
         requestFollowColor()
         steamAccent.setActive(steamAccentActive)
+        steamuMode.setActive(steamuModeActive)
         applyTheme()
         Tr.lang = ui.state.lang
         ledSync.start()

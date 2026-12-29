@@ -229,7 +229,7 @@ def exercise(case):
         "ludo": Backend({"phase": "", "title": ""}),
     }
     for name in ("activity", "apps", "artwork", "ayn", "battery", "controls", "emulatorControl", "health",
-                 "media", "onboarding", "padKeys", "rules", "settings", "steamAccent", "steamKeyboard", "steamShortcuts", "system", "tasks",
+                 "media", "onboarding", "padKeys", "rules", "settings", "steamAccent", "steamKeyboard", "steamuMode", "steamShortcuts", "system", "tasks",
                  "thermal", "trackpad", "updater"):
         backends[name] = Backend({})
     from armadalive.keyboard import Keyboard

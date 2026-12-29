@@ -168,3 +168,21 @@ class SteamAccentColour(unittest.TestCase):
         self.assertEqual(accent.color, palette.STEAM_BLUE)
         self.assertEqual(accent._timer.interval(), accent.RETRY_MS)
         accent.setActive(False)
+
+
+class SteamuLook(unittest.TestCase):
+    def test_the_look_of_steamu_is_read_and_junk_means_no_steamu(self):
+        from armadalive import palette
+        calls = []
+        with patch("armadalive.steamui.eval_js", side_effect=lambda js, done, **kw: calls.append((js, done))):
+            look = palette.SteamAccent(palette.STEAMU_MODE_JS, palette.steamu_look, 5000)
+            seen = []
+            look.changed.connect(lambda: seen.append(look._color))
+            look.setActive(True)
+            self.assertIn("pcvApparence", calls[0][0])
+            calls[0][1]("noir")
+            self.assertEqual(look._color, "noir")
+            look.refresh()
+            calls[1][1]("<script>")             # not one of SteamU's looks: the last look stays (SteamU may be restarting)
+            self.assertEqual((look._color, seen), ("noir", ["noir"]))
+            look.setActive(False)

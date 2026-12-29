@@ -13,6 +13,8 @@ Environment=PYTHONPATH=%h/.local/share/armadalive
 ExecStart=%h/.local/share/armadalive/scripts/run.sh
 # After a crash the controller must not stay away from the game (see padkeys.py).
 ExecStopPost=-/bin/sh -c 'rm "%t/armadalive-pad" 2>/dev/null && busctl --system set-property org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/CompositeDevice0 org.shadowblip.Input.CompositeDevice InterceptMode u 0 || true'
+# The bottom panel often stays dark after a mode switch or reboot: ask its gamescope to wake it (no-op elsewhere).
+ExecStartPost=-/bin/sh -c 'GAMESCOPE_WAYLAND_DISPLAY=gamescope-secondary timeout 5 gamescopectl drm_sleep_internal_screen 0'
 Restart=on-failure
 RestartSec=3
 

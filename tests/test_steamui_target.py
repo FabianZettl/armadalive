@@ -56,6 +56,22 @@ class Target(unittest.TestCase):
         engine.evaluate("window.opener = null")                 # another Steam version
         self.assertEqual(seen("/library/app/1562430"), 993090)
 
+    def test_the_tile_chosen_in_steamu_is_the_selection(self):
+        from PySide6.QtQml import QJSEngine
+        engine = QJSEngine()
+        engine.evaluate("""
+            var im = {getAttribute: () => null, style: {backgroundImage: "url('https://steamloopback.host/assets/207350/logo.png'), radial-gradient(red, blue)"}}
+            var cell = {querySelector: () => im, getAttribute: () => null, getBoundingClientRect: () => ({width: 90, height: 120})}
+            var hidden = {width: 0, height: 0}
+            var document = {querySelectorAll: s => s === "*" ? [] : [cell],
+                            querySelector: s => s === "#pcv-console .titre" ? {textContent: "Ys Origin"} : null}
+            var window = {}""")
+        result = engine.evaluate(steamui.FOCUS_JS)
+        self.assertFalse(result.isError(), result.toString())
+        self.assertEqual(json.loads(result.toString()), {"appid": 207350, "name": "Ys Origin"})
+        engine.evaluate("cell.getBoundingClientRect = () => hidden")        # SteamU's page is not showing
+        self.assertEqual(engine.evaluate(steamui.FOCUS_JS).toString(), "{}")
+
     def test_late_focus_reply_cannot_replace_the_current_selection(self):
         ui = steamui.SteamUi()
         self.addCleanup(delete_qobject, ui)

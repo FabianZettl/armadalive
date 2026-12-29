@@ -1,7 +1,7 @@
 """Look of the app: theme and accent, remembered between runs."""
 import os, sys
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
-from . import persistence
+from . import cssloader, persistence
 
 CONFIG = os.path.expanduser("~/.config/armadalive/ui.json")
 
@@ -190,3 +190,11 @@ class UiSettings(persistence.OwnerWriter, QObject):
             return
         self._s["steamAccent"] = bool(on)
         self._save()
+
+    @Slot("QVariant", result=bool)
+    def exportCssLoader(self, colors):
+        """Writes the colours as a CSS Loader theme in ~/homebrew/themes (turn it on in CSS Loader); False if the folder is not writable."""
+        try:
+            return bool(cssloader.write(dict(colors)))
+        except OSError:
+            return False

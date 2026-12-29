@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- **Support for the SteamU Decky interface** ([SteamU](https://github.com/Vegetenks/SteamU) by Vegetenks): ArmadaLive shows the game highlighted in SteamU, and the themes *SteamU Day*, *SteamU Grey* and *SteamU Black* follow SteamU's Light, Grey and Black look within a few seconds. Pick any of the three; without SteamU the theme you picked stays.
+- **Fix: dark bottom panel after a mode switch or reboot**: ArmadaLive now asks the bottom gamescope to wake the panel each time it starts.
+- **New themes: SteamU Day, Grey and Black** (Operating systems and launchers): the soft white-and-sky-blue look of the SteamU Decky plugin (Wii U / 3DS style), so the bottom screen matches Steam on top.
+- **New setting: Colours to CSS Loader** (Settings, Appearance): writes the colours of the theme in use as a Decky CSS Loader theme (`~/homebrew/themes/ArmadaLive`), so Steam's screen takes the accent. Untested on the Thor.
+
 ## 1.4.1
 
 - **New: Library tab on the Apps page**: one folder per ES-DE system that has games, with the system's picture from your ES-DE theme. Tap one to see its games, tap a game to start it. No setup needed.

@@ -231,8 +231,17 @@ Item {
                 hint: Tr.t("Follows CSS Loader themes too")
                 label: page.look.steamAccent === true ? "Steam" : Tr.t("Theme")
                 on: page.look.steamAccent === true
-                last: true
                 onToggled: ui.setSteamAccent(page.look.steamAccent !== true)
+            }
+            // the other way round: Steam's screen takes these colours (a CSS Loader theme to switch on in CSS Loader)
+            Setting {
+                id: exportRow
+                property string result: ""
+                title: Tr.t("Colours to CSS Loader")
+                hint: result !== "" ? result : Tr.t("Writes a theme to ~/homebrew/themes")
+                label: Tr.t("Export")
+                last: true
+                onToggled: result = ui.exportCssLoader({ accent: "" + Theme.accent, bg: "" + Theme.bg, card: "" + Theme.card, text: "" + Theme.text }) ? Tr.t("Done: switch on ArmadaLive in CSS Loader") : Tr.t("Failed: is CSS Loader installed?")
             }
         }
 

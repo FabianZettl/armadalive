@@ -160,8 +160,11 @@ class SteamAccent(QObject):
     REFRESH_MS = 30000
     RETRY_MS = 5000
 
-    def __init__(self):
+    def __init__(self, script=None, parse=None, refresh=None):
+        """script, parse, refresh: what to read from Steam, how to read the answer, how often; the accent by default."""
         super().__init__()
+        self._script, self._parse = script or STEAM_ACCENT_JS, parse or css_rgb
+        self.REFRESH_MS = refresh or self.REFRESH_MS
         self._color = ""
         self._active = self._busy = False
         self._timer = QTimer(self)
@@ -193,13 +196,25 @@ class SteamAccent(QObject):
             if (accent := owner()) is not None and isValid(accent):
                 accent._finish(value)
 
-        steamui.eval_js(STEAM_ACCENT_JS, done, timeout=3000, target=steam_accent_target)
+        steamui.eval_js(self._script, done, timeout=3000, target=steam_accent_target)
 
     def _finish(self, value):
         self._busy = False
-        color = css_rgb(value)
+        color = self._parse(value)
         if color and color != self._color:
             self._color = color
             self.changed.emit()
         if self._active:
             self._timer.start(self.REFRESH_MS if color else self.RETRY_MS)
+
+
+STEAMU_MODE_JS = """(() => {
+  try { return window.opener.SteamUIStore.WindowStore.GamepadUIMainWindowInstance.m_BrowserWindow.document.documentElement.dataset.pcvApparence || ""; }
+  catch (_) { return document.documentElement.dataset.pcvApparence || ""; }
+})()"""
+
+
+
+def steamu_look(value):
+    """SteamU's look: "clair" (light), "gris" or "noir" (dark); anything else means SteamU is not there."""
+    return value if value in ("clair", "gris", "noir") else ""

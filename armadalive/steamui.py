@@ -18,6 +18,19 @@ FOCUS_JS = """(() => {
     const game = page && steam.appStore.GetAppOverviewByAppID(Number(page[1]));
     if (game) return JSON.stringify({ appid: game.appid, name: game.display_name || "" });
   } catch (_) {}
+  try {                                       // SteamU draws its own tiles: the chosen one has class "sel", its picture URL holds the app id
+    const roots = [document];
+    const collect = r => r.querySelectorAll("*").forEach(e => { if (e.shadowRoot) { roots.push(e.shadowRoot); collect(e.shadowRoot); } });
+    collect(document);
+    for (const r of roots) for (const c of r.querySelectorAll(".cel.jeu.sel")) {
+      const im = c.querySelector(".im"), box = c.getBoundingClientRect();
+      const m = im && (/^[0-9]+$/.test(im.getAttribute("data-appid") || "") ? [0, im.getAttribute("data-appid")] : /\\/assets\\/([0-9]+)\\//.exec(im.style.backgroundImage || ""));
+      if (m && box.width > 0 && box.height > 0) {
+        const title = document.querySelector("#pcv-console .titre");
+        return JSON.stringify({ appid: Number(m[1]), name: c.getAttribute("aria-label") || (title && title.textContent) || "" });
+      }
+    }
+  } catch (_) {}
   const leaf = document.querySelector("[class~=gpfocus]");
   if (!leaf) return "{}";
   const key = Object.keys(leaf).find(k => k.startsWith("__reactFiber$"));
