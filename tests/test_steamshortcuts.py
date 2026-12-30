@@ -2,7 +2,7 @@ import json, os, shlex, tempfile, threading, unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from tests.common import QObject, Signal, delete_qobject, wait_for
+from tests.common import QObject, Signal, delete_qobject, isolated_game_rules, wait_for
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
@@ -751,7 +751,7 @@ class RuleReadiness(unittest.TestCase):
         config.write_text('{"rules": {}}')
         original = '[Settings]\nInternalResolution=2\n'
         actual.write_text(original)
-        self.enterContext(mock.patch.object(gamerules, 'CONFIG', config))
+        self.enterContext(isolated_game_rules(config))
         self.enterContext(mock.patch.dict(emusettings.SPECS, {'gc': (actual, 'Settings', 'InternalResolution', '{}')}))
         self.enterContext(mock.patch.object(nowplaying, '_rom_configuration', return_value=(str(root), {})))
         now, gs, system = FakeNow(), FakeGs(), FakeSys()

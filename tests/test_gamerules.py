@@ -2,7 +2,7 @@ import json, os, tempfile, threading, unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.common import app, delete_qobject
+from tests.common import app, delete_qobject, isolated_game_rules
 from tests.test_runtime import runtime_object, wait_for
 from PySide6.QtCore import QObject, QTimer, Signal
 from armadalive import emusettings, gamerules, gamescope, system
@@ -59,12 +59,32 @@ class FakeSys(QObject):
         pass  # the test double dispatches every request immediately
 
 
+class RuleIsolation(unittest.TestCase):
+    def test_legacy_original_cannot_overwrite_an_installed_emulator(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        installed = root / "ppsspp.ini"
+        original = "[Graphics]\nInternalResolution = 3\n"
+        installed.write_text(original)
+        spec = (installed, *emusettings.SPECS["psp"][1:])
+        config = root / "game_rules.json"
+        config.write_text('{"base":{"psp":"2"}}')
+        with mock.patch.dict(emusettings.SPECS, {"psp": spec}):
+            with isolated_game_rules(config), runtime_object(FakeNow()) as now:
+                self.assertEqual(gamerules.CONFIG, config)
+                with runtime_object(gamerules.GameRules(now, FakeGs(), FakeSys())) as rules:
+                    rules.setEnabled(False)
+            self.assertEqual(emusettings.read("psp"), "3")
+        self.assertEqual(installed.read_text(), original)
+        self.assertEqual(json.loads(config.read_text())["base"], {"psp": "2"})
+
+
 class Rules(unittest.TestCase):
     def setUp(self):
-        gamerules.CONFIG = os.path.join(tempfile.mkdtemp(), "rules.json")
-        self.now, self.gs = FakeNow(), FakeGs()
-        self.sys = FakeSys()
-        self.rules = gamerules.GameRules(self.now, self.gs, self.sys)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(isolated_game_rules(Path(directory, "rules.json")))
+        self.now = self.enterContext(runtime_object(FakeNow()))
+        self.gs, self.sys = FakeGs(), FakeSys()
+        self.rules = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, self.sys)))
 
     def test_a_rule_shows_the_name_of_its_game(self):
         class H:
@@ -99,7 +119,7 @@ class Rules(unittest.TestCase):
 
     def test_rules_survive_a_restart(self):
         self.rules.toggle("game")
-        again = gamerules.GameRules(self.now, self.gs, FakeSys())
+        again = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, FakeSys())))
         self.assertEqual(len(again.state["rules"]), 1)
 
     def test_base_rule_covers_games_without_a_rule_and_own_rules_win(self):
@@ -142,7 +162,7 @@ class Rules(unittest.TestCase):
 class ProfileRules(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", Path(directory, "rules.json")))
+        self.enterContext(isolated_game_rules(Path(directory, "rules.json")))
         self.enterContext(mock.patch.object(system, "Poller"))
         self.blocked = ""
         self.failed = ""
@@ -150,10 +170,10 @@ class ProfileRules(unittest.TestCase):
         self.completed, self.notices = [], []
         self.enterContext(mock.patch.object(system, "run", side_effect=self.run_command, create=True))
         self.enterContext(mock.patch("subprocess.Popen", side_effect=lambda args, **_: self.completed.append(args[-1])))
-        self.now = FakeNow()
-        self.monitor = system.SystemMonitor()
+        self.now = self.enterContext(runtime_object(FakeNow()))
+        self.monitor = self.enterContext(runtime_object(system.SystemMonitor()))
         self.gs = FakeGs()
-        self.rules = gamerules.GameRules(self.now, self.gs, self.monitor)
+        self.rules = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, self.monitor)))
         self.rules.notice.connect(lambda code, detail: self.notices.append((code, detail)))
         self.rules._rules = {
             "game:snes/First": {"profile": "Performance"},
@@ -230,7 +250,7 @@ class ProfileRules(unittest.TestCase):
 class QueuedRules(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", Path(directory, "rules.json")))
+        self.enterContext(isolated_game_rules(Path(directory, "rules.json")))
         self.enterContext(mock.patch.object(system, "Poller"))
         self.enterContext(mock.patch.object(gamescope, "Poller"))
         self.enterContext(mock.patch.object(gamescope, "_read_fps"))
@@ -239,7 +259,7 @@ class QueuedRules(unittest.TestCase):
         self.entered = {channel: threading.Event() for channel in ("profile", "display")}
         self.release = threading.Event()
         self.writes = {channel: [] for channel in self.entered}
-        self.now = FakeNow()
+        self.now = self.enterContext(runtime_object(FakeNow()))
         self.monitor = self.enterContext(runtime_object(system.SystemMonitor()))
         self.gs = self.enterContext(runtime_object(gamescope.Gamescope()))
         self.rules = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, self.monitor)))
@@ -327,11 +347,12 @@ class QueuedRules(unittest.TestCase):
 class RuleAcknowledgments(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", Path(directory, "rules.json")))
+        self.enterContext(isolated_game_rules(Path(directory, "rules.json")))
         self.enterContext(mock.patch.object(QTimer, "singleShot"))
         self.enterContext(mock.patch("subprocess.Popen"))  # also safe against the old direct writer
-        self.now, self.gs, self.sys = FakeNow(), FakeGs(), FakeSys()
-        self.rules = gamerules.GameRules(self.now, self.gs, self.sys)
+        self.now = self.enterContext(runtime_object(FakeNow()))
+        self.gs, self.sys = FakeGs(), FakeSys()
+        self.rules = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, self.sys)))
         self.notices = []
         self.rules.notice.connect(lambda *r: self.notices.append(r))
 
@@ -392,17 +413,15 @@ class RuleAcknowledgments(unittest.TestCase):
         self.assertEqual(self.notices, [])
 
 
-
-
-
 class RulePersistence(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.path = self.root / "game_rules.json"
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", self.path))
+        self.enterContext(isolated_game_rules(self.path))
 
     def make(self):
-        return gamerules.GameRules(FakeNow(), FakeGs(), FakeSys())
+        now = self.enterContext(runtime_object(FakeNow()))
+        return self.enterContext(runtime_object(gamerules.GameRules(now, FakeGs(), FakeSys())))
 
     def test_malformed_rules_recover_valid_backup_and_optional_local_values(self):
         import json
@@ -509,8 +528,8 @@ class RulePersistence(unittest.TestCase):
         self.path.write_text('{"rules":{"game:esde:psp/Game.iso":{"res":4}}}')
         ini = self.root / "ppsspp.ini"
         ini.write_text("[Graphics]\nInternalResolution = 2\n")
-        now = FakeNow()
-        rules = gamerules.GameRules(now, FakeGs(), FakeSys())
+        now = self.enterContext(runtime_object(FakeNow()))
+        rules = self.enterContext(runtime_object(gamerules.GameRules(now, FakeGs(), FakeSys())))
         stalled = mock.Mock(writesPending=mock.Mock(return_value=True))
         with mock.patch.object(backup, "CONFIG_DIR", str(self.root)), \
                 mock.patch.object(backup, "FILE", str(self.root / "archive.json")), \
@@ -566,7 +585,7 @@ class EmulatorRecovery(unittest.TestCase):
         self.actual.chmod(0o640)
         self.link = self.root / "linked-GFX.ini"
         self.link.symlink_to(self.actual.name)
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", self.config))
+        self.enterContext(isolated_game_rules(self.config))
         self.enterContext(mock.patch.dict(emusettings.SPECS, {
             "gc": (self.link, "Settings", "InternalResolution", "{}"),
             "wii": (self.actual, "Settings", "InternalResolution", "{}"),

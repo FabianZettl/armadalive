@@ -5,7 +5,7 @@ from unittest import mock
 
 from PySide6.QtCore import QTimer
 
-from tests.common import GAME, ROMS, Fake, dispose_qt, touch, wait_for
+from tests.common import GAME, ROMS, Fake, dispose_qt, isolated_game_rules, touch, wait_for
 from armadalive import emusettings, gamerules, history, nowplaying as n, steamshortcuts
 
 
@@ -224,8 +224,8 @@ class Precedence(unittest.TestCase):
                 rules_path = f"{directory}/rules.json"
                 touch(rules_path, '{"rules": {"game:esde:snes/A.sfc": {"fps": 30}}}')
                 display = mock.Mock()
-                with mock.patch.object(gamerules, "CONFIG", rules_path):
-                    rules = gamerules.GameRules(backend, display, mock.Mock())
+                resources.enter_context(isolated_game_rules(rules_path))
+                rules = gamerules.GameRules(backend, display, mock.Mock())
                 resources.callback(dispose_qt, rules)
                 backend.changed.connect(lambda: published.append(dict(backend.state)))
                 backend._esde = True
@@ -483,7 +483,7 @@ class InitialProcessRecovery(unittest.TestCase):
         self.config.write_text(json.dumps({'enabled': False, 'rules': {}}))
         self.actual.write_text('[Settings]\nInternalResolution=4\n')
         self.journal.write_text(json.dumps([[str(self.actual), 'Settings', 'InternalResolution', '02']]))
-        self.enterContext(mock.patch.object(gamerules, 'CONFIG', self.config))
+        self.enterContext(isolated_game_rules(self.config))
         self.enterContext(mock.patch.dict(emusettings.SPECS, {'gc': (self.actual, 'Settings', 'InternalResolution', '{}')}))
         self.enterContext(mock.patch.object(n, 'STATE', str(self.root / 'absent-state.json')))
         self.enterContext(mock.patch.object(n, '_rom_configuration', return_value=(str(self.root), {})))

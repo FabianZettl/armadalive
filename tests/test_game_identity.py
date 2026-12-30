@@ -10,7 +10,7 @@ from unittest import mock
 
 from PySide6.QtCore import QObject, Signal
 
-from tests.common import app, dispose_qt, touch, wait_for
+from tests.common import app, dispose_qt, isolated_game_rules, touch, wait_for
 from armadalive import esdelib, gameinfo, gamerules, history, nowplaying as n, persistence
 from tests.test_gamerules import FakeGs, FakeSys
 
@@ -42,14 +42,11 @@ class IdentityIntegration(unittest.TestCase):
         self.enterContext(mock.patch.object(n, "GAMELISTS", self.gamelists))
         self.enterContext(mock.patch.object(n, "MEDIA", str(self.root / "media")))
         self.enterContext(mock.patch.object(esdelib, "CACHE", str(self.root / "no-bundled-cache")))
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", str(self.root / "rules.json")))
+        self.enterContext(isolated_game_rules(self.root / "rules.json"))
         touch(str(self.root / "settings" / "es_settings.xml"),
               f'<string name="ROMDirectory" value="{self.roms.parent}" />')
         self.now = CurrentGame()
         self.addCleanup(dispose_qt, self.now)
-        # Resolution writes belong to the next task and never reach host files.
-        self.enterContext(mock.patch.object(gamerules.emusettings, "read", return_value="1"))
-        self.enterContext(mock.patch.object(gamerules.emusettings, "write"))
 
     def rom(self, relative):
         path = self.roms / relative

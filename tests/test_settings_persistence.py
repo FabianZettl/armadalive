@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.common import app  # noqa: F401
+from tests.common import app, isolated_game_rules, runtime_object  # noqa: F401
 from armadalive import battery, persistence, tiles, ui
 
 
@@ -191,12 +191,14 @@ class RestoreWriters(unittest.TestCase):
         self.enterContext(mock.patch.object(backup, "CONFIG_DIR", str(self.root)))
         self.archive = self.root / "backup.json"
         self.enterContext(mock.patch.object(backup, "FILE", str(self.archive)))
-        for module, filename in ((ui, "ui.json"), (tiles, "tiles.json"), (battery, "battery.json"), (gamerules, "game_rules.json")):
+        for module, filename in ((ui, "ui.json"), (tiles, "tiles.json"), (battery, "battery.json")):
             self.enterContext(mock.patch.object(module, "CONFIG", self.root / filename))
         self.enterContext(mock.patch.object(battery, "LIMIT_FILE", self.root / "no-limit"))
+        self.enterContext(isolated_game_rules(self.root / "game_rules.json"))
         self.look, self.tiles, self.battery = ui.UiSettings(), tiles.Tiles(), battery.Battery()
-        self.now, self.gs, self.system = FakeNow(), FakeGs(), FakeSys()
-        self.rules = gamerules.GameRules(self.now, self.gs, self.system)
+        self.now = self.enterContext(runtime_object(FakeNow()))
+        self.gs, self.system = FakeGs(), FakeSys()
+        self.rules = self.enterContext(runtime_object(gamerules.GameRules(self.now, self.gs, self.system)))
         self.coordinator = backup.Backup((self.look, self.tiles, self.battery, self.rules))
         self.look.setTheme("stock")
         self.tiles.setOrder(["a", "b"])
