@@ -10,7 +10,7 @@ from unittest import mock
 
 from PySide6.QtCore import QObject, Signal
 
-from tests.common import app, dispose_qt, touch, wait_for
+from tests.common import app, dispose_qt, isolated_game_rules, touch, wait_for
 from armadalive import esdelib, gameinfo, gamerules, history, nowplaying as n, persistence
 from tests.test_gamerules import FakeGs, FakeSys
 
@@ -22,6 +22,7 @@ class CurrentGame(QObject):
         super().__init__()
         self.state = dict(kind="idle", key="", playing=False)
         self.identities = n.LegacyIdentities(self)
+        self.processes_known = True
 
     def select(self, path, *, playing=False):
         self.state, _ = n._esde_selection(dict(event="game-start" if playing else "game-select",
@@ -41,14 +42,11 @@ class IdentityIntegration(unittest.TestCase):
         self.enterContext(mock.patch.object(n, "GAMELISTS", self.gamelists))
         self.enterContext(mock.patch.object(n, "MEDIA", str(self.root / "media")))
         self.enterContext(mock.patch.object(esdelib, "CACHE", str(self.root / "no-bundled-cache")))
-        self.enterContext(mock.patch.object(gamerules, "CONFIG", str(self.root / "rules.json")))
+        self.enterContext(isolated_game_rules(self.root / "rules.json"))
         touch(str(self.root / "settings" / "es_settings.xml"),
               f'<string name="ROMDirectory" value="{self.roms.parent}" />')
         self.now = CurrentGame()
         self.addCleanup(dispose_qt, self.now)
-        # Resolution writes belong to the next task and never reach host files.
-        self.enterContext(mock.patch.object(gamerules.emusettings, "read", return_value="1"))
-        self.enterContext(mock.patch.object(gamerules.emusettings, "write"))
 
     def rom(self, relative):
         path = self.roms / relative
@@ -375,7 +373,7 @@ class IdentityIntegration(unittest.TestCase):
                 release.wait(3)
             return read(request)
         with (mock.patch.object(n, "_read_metadata", side_effect=delayed),
-              mock.patch.object(n, "running_game", return_value=None),
+              mock.patch.object(n, "_scan_emulators", return_value=(None, frozenset())),
               mock.patch.object(n, "esde_running", return_value=True),
               mock.patch.object(n, "steam_running", return_value=False),
               mock.patch.object(n, "STATE", str(self.root / "no-events"))):

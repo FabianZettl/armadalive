@@ -12,6 +12,21 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal  # noqa: E4
 app = QCoreApplication.instance() or QCoreApplication(sys.argv)
 
 
+@contextmanager
+def isolated_game_rules(path):
+    """GameRules can restore emulator settings as soon as it reads legacy rules."""
+    from unittest import mock
+    from armadalive import emusettings, gamerules
+
+    # Keep supported systems and shared files (GameCube/Wii), but start with
+    # no installed emulators. Tests exercising a real write supply their own files.
+    directory = os.path.join(os.path.dirname(path), "emulators")
+    specs = {system: (os.path.join(directory, os.path.basename(filename)), *options)
+             for system, (filename, *options) in emusettings.SPECS.items()}
+    with mock.patch.object(gamerules, "CONFIG", path), mock.patch.object(emusettings, "SPECS", specs):
+        yield
+
+
 def delete_qobject(obj):
     obj.deleteLater()
     app.sendPostedEvents(obj, QEvent.Type.DeferredDelete)

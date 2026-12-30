@@ -2,7 +2,7 @@ import json, os, struct, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.common import app  # noqa: F401
+from tests.common import app, isolated_game_rules, runtime_object  # noqa: F401
 from tests.test_runtime import wait_for
 from PySide6.QtGui import QColor, QImage
 
@@ -548,11 +548,11 @@ else:
                     path.with_suffix(".json.bak").write_text('{"rules":{},"base":{"psp":"older-original"}}')
                 archive = Path(directory, "archive.json")
                 archive.write_text('{"files":{"game_rules.json":{"rules":{},"base":{"psp":"foreign-original"}}}}')
-                with mock.patch.object(gamerules, "CONFIG", path), \
+                with isolated_game_rules(path), runtime_object(FakeNow()) as now, \
+                        runtime_object(gamerules.GameRules(now, FakeGs(), FakeSys())) as rules, \
                         mock.patch.object(backup, "FILE", str(archive)), \
                         mock.patch.object(backup.QTimer, "singleShot"), \
                         mock.patch.object(backup.os, "execv", side_effect=OSError("exec failed")):
-                    rules = gamerules.GameRules(FakeNow(), FakeGs(), FakeSys())
                     coordinator = backup.Backup((rules,))
                     coordinator.restore()
                     self.assertEqual(coordinator.state["message"], "restored")
