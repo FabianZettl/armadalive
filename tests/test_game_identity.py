@@ -22,6 +22,7 @@ class CurrentGame(QObject):
         super().__init__()
         self.state = dict(kind="idle", key="", playing=False)
         self.identities = n.LegacyIdentities(self)
+        self.processes_known = True
 
     def select(self, path, *, playing=False):
         self.state, _ = n._esde_selection(dict(event="game-start" if playing else "game-select",
@@ -375,7 +376,7 @@ class IdentityIntegration(unittest.TestCase):
                 release.wait(3)
             return read(request)
         with (mock.patch.object(n, "_read_metadata", side_effect=delayed),
-              mock.patch.object(n, "running_game", return_value=None),
+              mock.patch.object(n, "_scan_emulators", return_value=(None, frozenset())),
               mock.patch.object(n, "esde_running", return_value=True),
               mock.patch.object(n, "steam_running", return_value=False),
               mock.patch.object(n, "STATE", str(self.root / "no-events"))):
