@@ -11,6 +11,7 @@ from .admin import Admin
 from .apps import Apps
 from .artwork import VectorArtwork
 from .gameinfo import GameInfo
+from .guides import Guides
 from .history import History
 from . import steamlib
 from .ayn import AynButton
@@ -111,7 +112,7 @@ def main():
     app.aboutToQuit.connect(backup.flushWriters)
     backends = dict(steamui=steamui, gamescope=gamescope, nowPlaying=now, system=monitor, ayn=AynButton(), settings=Settings(), apps=app_catalog, history=history, gameinfo=GameInfo(history), shell=Shell(), controls=Controls(), ui=ui, updater=Updater(), admin=Admin(),
                     health=Health(steamui), rules=rules, tileStore=tiles,
-                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamAccent=SteamAccent(), steamuMode=SteamAccent(STEAMU_MODE_JS, steamu_look, 5000), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), keyboard=Keyboard(), steamKeyboard=SteamKeyboard(), padKeys=PadKeys(), panel=Panel(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
+                    battery=battery, media=Media(), backup=backup, artwork=Palette(), steamAccent=SteamAccent(), steamuMode=SteamAccent(STEAMU_MODE_JS, steamu_look, 5000), steamShortcuts=shortcuts, tasks=Tasks(), onboarding=Onboarding(), activity=Activity(), manuals=Manuals(), guides=Guides(), guidePages=Manuals(), ludo=LudoSync(), trackpad=Trackpad(), keyboard=Keyboard(), steamKeyboard=SteamKeyboard(), padKeys=PadKeys(), panel=Panel(), cheats=Cheats(), layout=layout, emulatorControl=emulator_ctrl)
     pad = backends["pad"] = Pad()   # must stay referenced, like the rest
     backends["bottomScreen"] = BottomScreen()
     backends["outerLayer"] = OuterLayer()
@@ -149,7 +150,7 @@ def main():
         # back to "Game": {"event": {...}} like ES-DE sends, or {"ui": [appid, "name"]} for Steam's UI; none means idle
         demo = json.loads(sys.argv[sys.argv.index("--demo") + 1]) if "--demo" in sys.argv else {}
         backends["nowPlaying"].pin(demo.get("event"), demo.get("ui"))
-        window.setProperty("page", ["now", "apps", "system", "prefs", "tuning", "cheats", "manual", "graphs", "controls", "tasks", "stats", "info", "rules", "keyboard"][page] if page < 14 else "now")
+        window.setProperty("page", ["now", "apps", "system", "prefs", "tuning", "cheats", "manual", "graphs", "controls", "tasks", "stats", "info", "rules", "keyboard", "guide"][page] if page < 15 else "now")
         if "--step" in sys.argv:  # for screenshots of the first-run setup: jump to that step
             window.findChild(QObject, "onboarding").setProperty("step", int(sys.argv[sys.argv.index("--step") + 1]))
         if "--theme" in sys.argv:  # for screenshots too: not written to the settings file

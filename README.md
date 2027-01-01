@@ -41,9 +41,18 @@ belongs to its owners; ArmadaLive does not ship any of it. The play time, folder
   started with: RetroArch, Eden, Azahar, Cemu, ARMSX2, Dolphin, PPSSPP, RPCS3, xemu, DuckStation, Vita3K and more), of Steam games,
   of non-Steam shortcuts that are games, of the app you highlight in Steam Big Picture, and of games in the Ludo plugin (RomM).
   Artwork comes from ES-DE's scraped media and Steam's library cache.
-- Tap the artwork: **Info**, **Manual** and **Cheats** buttons and your play time appear. *Info* shows the description, genre,
-  developer, year, rating, play time, times started, last played and screenshots, from ES-DE or, for Steam games, from Steam's
-  store (needs internet once, then it is cached). A heart makes the game a favourite.
+- Tap the artwork: **Info**, **Guides**, **Manual** and **Cheats** buttons and your play time appear. *Info* shows the description,
+  genre, developer, year, rating, play time, times started, last played and screenshots, from ES-DE or, for Steam games, from
+  Steam's store (needs internet once, then it is cached). For Steam games it also shows Steam's own play time (all your devices)
+  and your achievements: how many, the latest, and the three most players have that you are still missing (from Steam's files on
+  the device, no account or key). Tap a screenshot to see it full screen. A heart makes the game a favourite.
+- **Guides** to read on the bottom screen while you play: the best rated Steam Community guides of the Steam game in front, and
+  your own files in `~/Documents/Guides/<game>/` (PDF, Markdown, text, HTML, pictures such as maps, and web pages listed in a
+  `links.txt` or as `.url` / `.webloc` files). The folder may be named like the game (case, spaces and region tags do not matter)
+  or after its Steam app id. A guide opens where you stopped, also after a restart; Back goes to the list. Text size, contents,
+  find, tap a picture to zoom, tap a spoiler to show it. Everything you read once stays readable offline. Guides are drawn as
+  plain text and pictures (no web browser), only touch works there, so the controller stays with the game, and the fetching and
+  reading run at the lowest CPU priority.
 - A media bar for whatever plays on the main screen, and a status line with the battery time left. The page is full screen; swipe
   up for the bar.
 
@@ -151,13 +160,13 @@ Then a theme and the first eight tiles of the System page. Everything can be ski
 |---|---|
 | Swipe left or right | next or previous page (not while you drag a slider, the fan curve or the tile pages) |
 | Swipe up on *Game* | show the status line and the bar for three seconds |
-| Tap the artwork on *Game* | Info, Manual and Cheats, and your play time |
+| Tap the artwork on *Game* | Info, Guides, Manual and Cheats, and your play time |
 | Tap the *Hz MODE* pill | switch the screen between 60 and 120 Hz (and the frame limit with it) |
 | Hold a tile on *System* | move tiles: tap a second tile to swap, *Done* to finish, *Reset* for the standard order |
 | Press and hold an app tile | choose another app, game or folder for that slot |
 | AYN button (Pocket DS: the share-icon key) | tap: bring ArmadaLive to the front, or send it away if it is in front; hold: screen off. With the bottom panel dark: bring it back |
 | Hold Start + Select for 2 s | close the program in front (emulator, ES-DE, Steam game; not Steam itself), with a countdown |
-| Leave it alone for 10 s | the screen dims a little; a touch brightens it (can be switched off in Settings) |
+| Leave it alone for 10 s | the screen dims a little; a touch brightens it (can be switched off in Settings). While a guide is open it waits a minute |
 
 Settings are kept in `~/.config/armadalive/`. *Settings → Backup* saves them as one file, `~/ArmadaLive-backup.json`.
 

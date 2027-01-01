@@ -155,7 +155,7 @@ Item {
         cur = next
     }
 
-    // a tap on the artwork shows Info, Manual and Cheats and the play time for a few seconds
+    // a tap on the artwork shows Info, Guides, Manual and Cheats and the play time for a few seconds
     property bool extras: false
     property bool showPlaytime: false
     function formatPlaytime(seconds) {
@@ -180,6 +180,7 @@ Item {
         PillButton { visible: root.s.manual !== ""; label: Tr.t("Manual"); onClicked: { root.extras = false; Nav.go = "manual" } }
         PillButton { visible: root.s.hasCheats === true; label: Tr.t("Cheats"); onClicked: { root.extras = false; Nav.go = "cheats" } }
         PillButton { visible: root.s.kind === "game"; label: Tr.t("Info"); onClicked: { root.extras = false; Nav.go = "info" } }
+        PillButton { visible: root.s.kind === "game"; label: Tr.t("Guides"); onClicked: { root.extras = false; Nav.go = "guide" } }
     }
 
     Text {

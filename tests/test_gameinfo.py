@@ -1,4 +1,4 @@
-import os, tempfile, threading, time, unittest
+import json, os, tempfile, threading, time, unittest
 from unittest import mock
 
 from tests.common import runtime_object, touch, wait_for
@@ -180,6 +180,66 @@ class Read(unittest.TestCase):
 
     def test_no_system_or_path_gives_empty_fields(self):
         self.assertEqual(gameinfo.read("", "")["desc"], "")
+
+class SteamOwnFiles(unittest.TestCase):
+    """Play time, last played and achievements come from the files Steam keeps on the device: no internet, no account key."""
+
+    def steam(self, directory):
+        config = f"{directory}/userdata/123/config"
+        touch(f"{config}/localconfig.vdf", """"UserLocalConfigStore"
+{
+	"Software" { "Valve" { "Steam" { "apps" {
+		"730" { "LastPlayed" "100" "Playtime" "5" }
+		"1562430"
+		{
+			"LastPlayed"		"1798818690"
+			"cloud" { "last_sync_state" "synchronized" "Playtime" "999999" }
+			"Playtime"		"1559"
+		}
+	} } } }
+	"other" { "1562430" "00696e74" }
+}""")
+        touch(f"{directory}/userdata/0/config/localconfig.vdf", '"1562430" { "LastPlayed" "1899999999" "Playtime" "1" }')
+        achievement = lambda name, pct, **more: dict(strName=name, strDescription=name + " text", strImage="https://cdn/" + name + ".jpg", flAchieved=pct, **more)
+        touch(f"{config}/librarycache/1562430.json", json.dumps([
+            ["friends", {"version": 1, "data": {}}],
+            ["achievements", {"version": 2, "data": {
+                "nTotal": 60, "nAchieved": 24,
+                "vecHighlight": [achievement("Old", 80, bAchieved=True, rtUnlocked=10), achievement("New", 40, bAchieved=True, rtUnlocked=20)],
+                "vecUnachieved": [achievement("Rare", 1.5), achievement("Secret", 50, bHidden=True), achievement("Easy", 70.04),
+                                  achievement("Medium", 30)],
+                "vecAchievedHidden": []}}]]))
+
+    def test_play_time_last_played_and_achievements(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(gameinfo.steamlib, "STEAM", directory):
+            self.steam(directory)
+            self.assertEqual(gameinfo._steam_times("1562430"), (1559 * 60, 1798818690))   # the nested block's value is not the game's
+            self.assertEqual(gameinfo._steam_times("730"), (300, 100))
+            self.assertEqual(gameinfo._steam_times("42"), (0, 0))
+            got = gameinfo._steam_achievements("1562430")
+            self.assertEqual((got["achieved"], got["achievements"]), (24, 60))
+            self.assertEqual([a["name"] for a in got["nextAchievements"]], ["Easy", "Secret", "Medium"])
+            self.assertEqual(got["nextAchievements"][0]["percent"], 70.0)
+            self.assertEqual((got["nextAchievements"][1]["hidden"], got["nextAchievements"][1]["desc"]), (True, ""))  # no spoilers
+            self.assertEqual(got["latestAchievement"]["name"], "New")
+            self.assertEqual(gameinfo._steam_achievements("730"), {})
+            fields, _ = gameinfo._cached_steam("1562430")
+            self.assertEqual((fields["steamTotal"], fields["achieved"]), (1559 * 60, 24))
+
+    def test_the_store_entry_gives_the_long_description_and_big_screenshots(self):
+        fields = gameinfo._steam_fields({"about_the_game": "<h2>Story</h2><p>Sail <b>far</b>.</p><img src='https://x/y.gif'><script>x</script>",
+                                         "screenshots": [{"path_thumbnail": "https://x/1.jpg", "path_full": "https://x/1big.jpg"}]})
+        self.assertEqual(fields["about"], "<b>Story</b><br><br><p>Sail <b>far</b>.</p>")
+        self.assertEqual((fields["shots"], fields["bigShots"]), (["https://x/1.jpg"], ["https://x/1big.jpg"]))
+
+    def test_es_de_play_count_and_last_played(self):
+        es = tempfile.mkdtemp(prefix="armadalive-gi-")
+        touch(f"{es}/gamelists/snes/gamelist.xml", "<gameList><game><path>./Game.sfc</path><name>Game</name><playcount>7</playcount>"
+              "<lastplayed>20261224T183000</lastplayed></game></gameList>")
+        with mock.patch.object(nowplaying, "GAMELISTS", es + "/gamelists"), mock.patch.object(nowplaying, "MEDIA", es + "/downloaded_media"):
+            info = gameinfo.read("snes", "/roms/snes/Game.sfc")
+        self.assertEqual(info["esPlays"], 7)
+        self.assertEqual(time.strftime("%Y%m%d %H%M", time.localtime(info["esLast"])), "20261224 1830")
 
 
 if __name__ == "__main__":
