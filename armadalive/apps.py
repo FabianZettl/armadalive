@@ -3,7 +3,7 @@ shortcuts (launched through Steam on the main screen) and ES-DE games (through a
 import configparser, json, logging, os, random, re, subprocess, threading, time
 from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
 
-from . import esdelib, persistence, steamlib, steamshortcuts
+from . import esdelib, padfree, persistence, steamlib, steamshortcuts
 from .nowplaying import ES
 
 CONFIG = os.path.expanduser("~/.config/armadalive/apps.json")
@@ -89,7 +89,8 @@ def _catalog():
             if e.get("Type") != "Application" or e.get("Terminal") == "true":
                 continue
             seen.add(app_id)
-            apps[app_id] = dict(id=app_id, name=e.get("Name", app_id), iconName=e.get("Icon", ""))
+            apps[app_id] = dict(id=app_id, name=e.get("Name", app_id), iconName=e.get("Icon", ""),
+                                exec=e.get("Exec", ""), categories=e.get("Categories", ""))
     return apps
 
 
@@ -608,5 +609,5 @@ class Apps(QObject):
             return
         if app_id not in self._apps:  # only ids from the catalog ever reach gtk-launch
             return
-        subprocess.Popen(["gtk-launch", app_id], env=child_env(), start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # a Flatpak that is not a game must not read the controller along with the game (padfree.py)
+        padfree.launch(app_id, self._apps[app_id], child_env(), subprocess.Popen)
