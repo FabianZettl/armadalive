@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: the controller worked a video on the bottom screen and the game at the same time.** A Flatpak app that is not a game (VacuumTube for YouTube, Discord clients, ...) could read the controller through the Gamepad API, and in the bottom screen's Plasma it always counts as the focused window. Apps started from the app grid now run without input devices unless their desktop entry says they are a game (RetroArch, Dolphin, Moonlight and other emulators keep the controller); touch works as before.
+
 ## 1.5.0
 
 - **Support for the SteamU Decky interface** ([SteamU](https://github.com/Vegetenks/SteamU) by Vegetenks): ArmadaLive shows the game highlighted in SteamU, and the themes *SteamU Day*, *SteamU Grey* and *SteamU Black* follow SteamU's Light, Grey and Black look within a few seconds. Pick any of the three; without SteamU the theme you picked stays.
