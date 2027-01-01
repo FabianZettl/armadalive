@@ -295,11 +295,16 @@ class Runtime(unittest.TestCase):
             self.assertTrue(wait_for(lambda: monitor.stats["battery"] == 60 and monitor.stats["temp"] == 40))
             monitor.set_active(False)
             sample[-1], power["Temperature"] = 15, 85
-            self.assertTrue(wait_for(lambda: monitor.stats["battery"] == 15 and monitor.stats["temp"] == 85))
+            self.assertTrue(wait_for(lambda: monitor.stats["battery"] == 15))
             self.assertIn(15, monitor.history["battery"])
             self.assertEqual(monitor._detail_poller._timer.interval(), 15000)
+            # the power state (temperature for thermal.py) goes on every 5 s instead of every second
+            self.assertEqual(monitor._power_poller._timer.interval(), 5000)
+            monitor._power_poller.kick()
+            self.assertTrue(wait_for(lambda: monitor.stats["temp"] == 85))
             monitor.set_active(True)
             self.assertEqual(monitor._detail_poller._timer.interval(), 1000)
+            self.assertEqual(monitor._power_poller._timer.interval(), 1000)
 
     def test_power_transport_failure_preserves_previous_snapshot(self):
         reply = mock.Mock(returncode=0, stdout='{"data":[{"Temperature":{"data":85}}]}')

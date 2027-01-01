@@ -105,12 +105,14 @@ class SystemMonitor(QObject):
         power = {key: default for key, (_, default) in POWER.items()}
         self._stats = dict(power, profiles=[], cpu=0, ramUsed=0, ramTotal=0, cpuGhz=0, cpuMaxGhz=0,
                            gpuMhz=0, battery=0, charging=False, watts=0, led=False, eta=-1)
-        self._power_poller = Poller(self, _power_state, self._apply_power, 1000)
+        # busctl every second only while someone may look; resting, the temperature still comes often enough for thermal.py
+        self._power_poller = Poller(self, _power_state, self._apply_power, 1000, idle_ms=5000)
         self._essential_poller = Poller(self, _essential, self._apply_essential, 1000)
         self._detail_poller = Poller(self, self._read_detail, self._apply_detail, 1000, idle_ms=15000)
 
     def set_active(self, active):
         self._detail_poller.set_active(active)
+        self._power_poller.set_active(active)
 
     @Property("QVariant", notify=changed)
     def stats(self):

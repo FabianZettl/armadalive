@@ -44,6 +44,8 @@ Window {
     property bool dimmed: false
     property bool blanked: false        // screen off: true black, ignores touches, a long press or the AYN button wakes it
     readonly property bool presentationActive: visible && visibility !== Window.Hidden && visibility !== Window.Minimized && !blanked && !outerLayer.covered
+    // the status readers (app.py) rest on a dimmed screen too: nobody looks at it, and the next touch reads them again at once
+    readonly property bool readersActive: presentationActive && !dimmed
     property bool pressWasBlanked: false
     property bool pressWasFront: false
     property string askDemo: ""     // snapshots only: open the password dialog
