@@ -4,6 +4,7 @@ from functools import partial
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from .poller import Poller
 from .commands import Commands, run
+from .xspy import RootSpy
 
 PIPE = f"/run/user/{os.getuid()}/gamescope-stats/stats.pipe"
 ENV = dict(os.environ, DISPLAY=os.environ.get("ARMADALIVE_GAMESCOPE_DISPLAY", ":0"))
@@ -29,11 +30,17 @@ def _xprops(*names):
     return props
 
 
-def _read_focus():
+FOCUS_PROPERTIES = ("GAMESCOPE_FOCUSED_APP_GFX", "GAMESCOPE_FOCUSED_APP")
+
+
+def _focus_of(props):
     """The app whose picture is in front. Steam's side menus take the controller but leave the game in the picture, so the
     app with the input focus only counts where gamescope does not tell the other one."""
-    props = _xprops("GAMESCOPE_FOCUSED_APP_GFX", "GAMESCOPE_FOCUSED_APP")
     return None if props is None else props.get("GAMESCOPE_FOCUSED_APP_GFX") or props.get("GAMESCOPE_FOCUSED_APP", 0)
+
+
+def _read_focus():
+    return _focus_of(_xprops(*FOCUS_PROPERTIES))
 
 
 def _read_fps(samples, stopped):
@@ -69,9 +76,12 @@ def _read_fps(samples, stopped):
         stopped.wait(1)
 
 
-def _read_display():
-    props = _xprops(*DISPLAY_PROPERTIES)
+def _display_of(props):
     return None if props is None else tuple(props.get(name, 0) for name in DISPLAY_PROPERTIES)
+
+
+def _read_display():
+    return _display_of(_xprops(*DISPLAY_PROPERTIES))
 
 
 def _set_limit(fps):
@@ -97,6 +107,10 @@ class Gamescope(QObject):
         threading.Thread(target=_read_fps, args=(self._samples, stopped), daemon=True).start()
         self._focus_poller = Poller(self, _read_focus, self._apply_focus, 1000)
         self._display_poller = Poller(self, _read_display, self._apply_display, 3000, idle_ms=15000)
+        # While xprop -spy runs, it tells every change and the two pollers rest; they take over again when it ends
+        self._spy = RootSpy(self, (*FOCUS_PROPERTIES, *DISPLAY_PROPERTIES), ENV)
+        self._spy.changed.connect(self._spied)
+        self._spy.runningChanged.connect(self._spying)
         # Pipe samples and their expiry remain visible even when X queries fail.
         timer = QTimer(self)
         timer.timeout.connect(self._publish_fps)
@@ -104,6 +118,16 @@ class Gamescope(QObject):
 
     def set_active(self, active):
         self._display_poller.set_active(active)
+
+    def _spying(self, on):
+        self._focus_poller.hold(on)
+        self._display_poller.hold(on)
+
+    def _spied(self, props):
+        self._apply_focus(_focus_of(props))
+        display = _display_of(props)
+        if display != (self._limit, self._refresh, self._hz) and not self._commands.pending("display"):
+            self._apply_display(display)
 
     @Property("QVariant", notify=changed)
     def state(self):
