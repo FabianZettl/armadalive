@@ -17,8 +17,33 @@ KEEP_DAYS = 400
 STEAM = os.path.expanduser("~/.local/share/Steam")
 
 
+VDF_TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])')
+
+
+def _vdf_blocks(text):
+    """(key, {its own key: value}) of every block of a text VDF file whose key is a number, innermost first. A block's own
+    values are read around the blocks inside it (an app block may hold "cloud" or "autocloud" blocks)."""
+    stack, keys, pending = [{}], [None], None
+    for match in VDF_TOKEN.finditer(text):
+        string, brace = match.groups()
+        if brace == "{":
+            stack.append({})
+            keys.append(pending)
+            pending = None
+        elif brace == "}":
+            if len(stack) > 1:
+                block, key = stack.pop(), keys.pop()
+                if key is not None and key.isascii() and key.isdecimal():
+                    yield key, block
+            pending = None
+        elif pending is None:
+            pending = string
+        else:
+            stack[-1][pending], pending = string, None
+
+
 def _read_steam():
-    """{appid: (lastplayed epoch, seconds)} from Steam's localconfig.vdf (its app blocks are flat key-value lists)."""
+    """{appid: (lastplayed epoch, seconds)} from Steam's localconfig.vdf."""
     out = {}
     userdata = os.path.join(STEAM, "userdata")
     try:
@@ -40,12 +65,10 @@ def _read_steam():
         except OSError as error:
             LOG.warning("Could not read Steam play history at %s: %s", config, error)
             continue
-        for appid, body in re.findall(r'"([0-9]+)"\s*\{([^{}]*)\}', text):
-            last = re.search(r'"LastPlayed"\s*"([^"]*)"', body)
-            mins = re.search(r'"Playtime"\s*"([^"]*)"', body)
-            if last is None:
+        for appid, block in _vdf_blocks(text):
+            stamp, minutes = block.get("LastPlayed"), block.get("Playtime", "0")
+            if stamp is None:
                 continue
-            stamp, minutes = last[1], mins[1] if mins is not None else "0"
             if not all(value.isascii() and value.isdecimal() for value in (stamp, minutes)):
                 continue
             try:

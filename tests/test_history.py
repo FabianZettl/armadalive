@@ -468,6 +468,18 @@ class Sessions(unittest.TestCase):
         with open(path) as saved:
             self.assertTrue(json.load(saved)["games"]["steam/42"]["favorite"])
 
+    def test_steam_app_blocks_with_blocks_inside_are_read(self):
+        steam_dir = self.dir + "/steam-nested"
+        write_fixture(steam_dir + "/userdata/1/config/localconfig.vdf", '''"UserLocalConfigStore" { "Software" { "Valve" { "Steam" {
+            "apps" {
+                "10" { "LastPlayed" "100" "Playtime" "3" }
+                "20" { "cloud" { "last_sync_state" "synchronized" } "LastPlayed" "200" "Playtime" "7" }
+                "30" { "LastPlayed" "300" "autocloud" { "lastlaunch" "1" "lastexit" "2" } "Playtime" "9" "name" "a \\"quoted\\" {name}" }
+            }
+        } } } }''')
+        with mock.patch.object(history, "STEAM", steam_dir):
+            self.assertEqual(history._read_steam(), {"10": (100, 180), "20": (200, 420), "30": (300, 540)})
+
     def test_bad_steam_times_do_not_block_import_or_local_saves(self):
         steam_dir = self.dir + "/steam"
         source = steam_dir + "/userdata/1/config/localconfig.vdf"
