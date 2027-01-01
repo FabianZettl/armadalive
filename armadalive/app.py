@@ -136,11 +136,11 @@ def main():
     presentation = (monitor, gamescope, backends["admin"], backends["controls"], backends["health"], backends["media"])
 
     def update_presentation():
-        active = window.property("presentationActive")
+        active = window.property("readersActive")
         for backend in presentation:
             backend.set_active(active)
 
-    window.presentationActiveChanged.connect(update_presentation)
+    window.readersActiveChanged.connect(update_presentation)
     update_presentation()
     if "--snapshot" in sys.argv:  # render the first frames to a PNG and exit, for docs and tests
         out = sys.argv[sys.argv.index("--snapshot") + 1]

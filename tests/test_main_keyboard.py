@@ -345,6 +345,15 @@ def exercise(case):
         window.showNormal()
         assert loaded.property("presentationActive")
         assert artwork.requests[-1] == ("", True)
+        # the status readers rest on a dimmed screen, the page itself stays presented (what shows is kept)
+        assert window.property("readersActive")
+        window.setProperty("dimmed", True)
+        assert not window.property("readersActive") and loaded.property("presentationActive")
+        window.setProperty("dimmed", False)
+        assert window.property("readersActive")
+        window.setProperty("blanked", True)
+        assert not window.property("readersActive")
+        window.setProperty("blanked", False)
         # "Accent from Steam" reads Steam only while shown, and never for "Follow game", which makes its own palette
         steam_accent, ui = backends["steamAccent"], backends["ui"]
         assert True not in steam_accent.requests
