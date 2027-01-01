@@ -12,6 +12,7 @@ from .apps import Apps
 from .artwork import VectorArtwork
 from .gameinfo import GameInfo
 from .guides import Guides
+from .guideinbox import GuideInbox
 from .history import History
 from . import steamlib
 from .ayn import AynButton
@@ -119,6 +120,7 @@ def main():
     backends["closer"] = Closer(pad, gamescope, now, backends["ui"])
     backends["thermal"] = Thermal(monitor, backends["ui"])
     backends["rules"].history = history
+    backends["guideInbox"] = GuideInbox(now, history)
     backends["keyboard"].entered.connect(backends["steamKeyboard"].entered)
     backends["padKeys"].activeChanged.connect(lambda: backends["keyboard"].setPadKeys(backends["padKeys"].active))
     backends["padKeys"].input.connect(backends["keyboard"].padKey)

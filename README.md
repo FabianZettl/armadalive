@@ -53,6 +53,11 @@ belongs to its owners; ArmadaLive does not ship any of it. The play time, folder
   find, tap a picture to zoom, tap a spoiler to show it. Everything you read once stays readable offline. Guides are drawn as
   plain text and pictures (no web browser), only touch works there, so the controller stays with the game, and the fetching and
   reading run at the lowest CPU priority.
+- **Send a guide to the Thor** and it lands with the right game: anything that arrives in `~/Documents/Guides/Inbox` (Taildrop,
+  KDE Connect, a network share, a script) is filed under the game in front, or the one played last. Files go into its guides
+  folder; a web address (a `.url` or `.webloc` file, or a small text file holding only the address) goes into its `links.txt`, and
+  a Steam guide's address reads as that Steam guide. A banner says where it went, with *Open* and *Other game*. Files that are not
+  guides move on to `~/Downloads`. The folder is watched by the system, so nothing runs until something arrives.
 - A media bar for whatever plays on the main screen, and a status line with the battery time left. The page is full screen; swipe
   up for the bar.
 

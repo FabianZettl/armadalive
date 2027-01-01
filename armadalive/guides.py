@@ -421,13 +421,22 @@ def steam_list(page):
     return out
 
 
-def fetch_steam_list(appid):
-    """Steam's best rated guides for a game in the interface language (German ones first, then English ones)."""
+def fetch_steam_list(appid, pause=1.5):
+    """Steam's best rated guides for a game in the interface language (German ones first, then English ones).
+
+    Steam now and then answers with the page but without a single guide in it (seen on the Thor for DREDGE, which has hundreds):
+    such an answer is asked for once more after a short pause, and an empty result is never kept (see _list_job)."""
     out = []
     for tag in (["German"] if _language() == "german" else []) + ["English"]:
-        data, ctype = fetch(LIST_URL % (appid, tag, _language()))
+        for attempt in range(2):
+            data, ctype = fetch(LIST_URL % (appid, tag, _language()))
+            found = steam_list(_decode(data, ctype))
+            if found:
+                break
+            if attempt == 0:
+                time.sleep(pause)
         known = {g["id"] for g in out}
-        out += [g for g in steam_list(_decode(data, ctype)) if g["id"] not in known]
+        out += [g for g in found if g["id"] not in known]
         if len(out) >= 10:
             break
     return out
@@ -548,7 +557,10 @@ def local_guides(title, appid="", root=None):
                         label, _, rest = url.partition(" http")
                         if rest:
                             label, url = label.strip(" -:|"), "http" + rest
-                        if re.match(r"https?://\S+$", url):
+                        steam = re.match(r"https?://steamcommunity\.com/sharedfiles/filedetails/\?(?:.*&)?id=(\d+)", url)
+                        if steam:       # a Steam guide is read as one (and kept like the ones in the Steam list)
+                            out.append(dict(id="steam:" + steam[1], title=label if rest else "Steam guide " + steam[1], kind="steam", desc=url))
+                        elif re.match(r"https?://\S+$", url):
                             out.append(dict(id="url:" + url, title=label if rest else urllib.parse.urlsplit(url).netloc + urllib.parse.urlsplit(url).path.rstrip("/"),
                                             kind="url", desc=url))
                     continue
@@ -700,7 +712,7 @@ def download_images(gid, doc, cancelled, on_image):
         path = _image_file(gid, block["src"])
         if not os.path.exists(path):
             try:
-                data, _ = fetch(block["src"], IMAGE_LIMIT, timeout=20)
+                data, _ = fetch(block["src"], IMAGE_LIMIT, timeout=10)
                 persistence.write_bytes(path, data)
             except OSError:
                 continue
@@ -785,8 +797,9 @@ class _Relay(QObject):
 
 
 _RELAY = None
-_JOBS = queue.Queue()
-_THREAD = None
+_JOBS = queue.Queue()            # lists and guides
+_PICTURES = queue.Queue()        # pictures kept for offline reading: on their own thread, so a list never waits for them
+_THREADS = {}
 
 
 _GC = dict(jobs=0, enabled=True)
@@ -799,10 +812,10 @@ def _collect_here():
         gc.collect()
 
 
-def _work():
+def _work(jobs):
     _lowest_priority()
     while True:
-        job = _JOBS.get()
+        job = jobs.get()
         # Parsing makes lots of garbage, and Python collects it in the thread that happens to allocate. A Qt object caught in a
         # reference cycle would then be destroyed on this thread, which Qt does not allow. So the collector waits while a job
         # runs and collects on the interface thread afterwards.
@@ -815,6 +828,7 @@ def _work():
         except Exception:   # a guide that cannot be read must never take the thread down
             pass
         finally:
+            jobs.task_done()
             _GC["jobs"] -= 1
             try:
                 _RELAY.call.emit(_collect_here)
@@ -822,13 +836,15 @@ def _work():
                 pass
 
 
-def _submit(job):
-    """One worker thread for all guide work, at the lowest priority; a newer request makes older jobs return early."""
-    global _THREAD
-    if _THREAD is None or not _THREAD.is_alive():
-        _THREAD = threading.Thread(target=_work, name="armadalive-guides", daemon=True)
-        _THREAD.start()
-    _JOBS.put(job)
+def _submit(job, jobs=_JOBS):
+    """Worker threads at the lowest priority (one for lists and guides, one for pictures); a newer request makes older jobs
+    return early."""
+    thread = _THREADS.get(id(jobs))
+    if thread is None or not thread.is_alive():
+        thread = _THREADS[id(jobs)] = threading.Thread(target=_work, args=(jobs,), daemon=True,
+                                                       name="armadalive-guides" if jobs is _JOBS else "armadalive-guide-pictures")
+        thread.start()
+    jobs.put(job)
 
 
 def _deliver(owner, name, *args):
@@ -847,7 +863,7 @@ def _mark(found):
     return [dict(g, saved=is_saved(g["id"])) for g in found]
 
 
-def _list_job(owner, generations, generation, key, title, appid):
+def _list_job(owner, generations, generation, key, title, appid, force=False):
     def job():
         if generations["list"] != generation:
             return
@@ -856,8 +872,11 @@ def _list_job(owner, generations, generation, key, title, appid):
         folder = folders[0] if folders else os.path.join(root, folder_name(title))
         local = [dict(e, saved=True) for e in local_guides(title, appid, root)]
         for entry in local:
-            if entry["kind"] == "url":
+            if entry["kind"] in ("url", "steam"):
                 entry["saved"] = is_saved(entry["id"])
+                kept = cached_doc(entry["id"]) if entry["saved"] and re.fullmatch(r"[\d ]*|Steam guide \d+|[\w.-]+\.\w+/?\S*", entry["title"]) else None
+                if kept and kept.get("title"):
+                    entry["title"] = kept["title"]       # a link's bare name gives way to the guide's own title once it was read
         result = dict(local=local, folder=folder, folderExists=os.path.isdir(folder))
         if not appid:
             _deliver(owner, "_list_ready", generation, dict(result, steam=[], steamState=""))
@@ -865,14 +884,17 @@ def _list_job(owner, generations, generation, key, title, appid):
         steam, fresh = [], False
         cached = _read_cached(os.path.join(CACHE, f"list-{appid}.json"))
         if isinstance(cached, dict) and isinstance(cached.get("guides"), list):
-            steam, fresh = cached["guides"], time.time() - cached.get("t", 0) < LIST_MAX_AGE
+            steam = cached["guides"]
+            fresh = bool(steam) and not force and time.time() - cached.get("t", 0) < LIST_MAX_AGE   # an empty list is never fresh
         _deliver(owner, "_list_ready", generation, dict(result, steam=_mark(steam), steamState="ok" if steam else "loading"))
         if fresh or generations["list"] != generation:
             return
         try:
-            steam = fetch_steam_list(appid)
-            persistence.write_json(os.path.join(CACHE, f"list-{appid}.json"), dict(t=time.time(), guides=steam))
-            state = "ok" if steam else "none"
+            found = fetch_steam_list(appid)
+            if found:
+                steam = found
+                persistence.write_json(os.path.join(CACHE, f"list-{appid}.json"), dict(t=time.time(), guides=steam))
+            state = "ok" if steam else "empty"
         except OSError:
             state = "ok" if steam else "offline"
         _deliver(owner, "_list_ready", generation, dict(result, steam=_mark(steam), steamState=state))
@@ -890,9 +912,13 @@ def _read_job(owner, generations, generation, gid, title, refresh):
             return
         _deliver(owner, "_doc_ready", generation, dict(doc, id=gid, state="ok"))
         if any(b.get("kind") == "img" and not b.get("local") and re.match(r"https?://", b.get("src", "")) for b in doc["blocks"]):
-            download_images(gid, doc, lambda: generations["doc"] != generation,
-                            lambda i, url, w, h: _deliver(owner, "_picture_ready", generation, i, url, w, h))
-            prune(keep=(gid,))
+            def pictures():
+                if generations["doc"] != generation:
+                    return
+                download_images(gid, doc, lambda: generations["doc"] != generation,
+                                lambda i, url, w, h: _deliver(owner, "_picture_ready", generation, i, url, w, h))
+                prune(keep=(gid,))
+            _submit(pictures, _PICTURES)
     return job
 
 
@@ -959,8 +985,26 @@ class Guides(QObject):
                 self._put_away()
         if not self._doc.get("id") and self._state["last"].get(key):
             self._read(self._state["last"][key], False)      # back where you were
+        self._list_again()
+
+    def _list_again(self, force=False):
+        key, title, appid = self._game
         self._generations["list"] += 1
-        _submit(_list_job(weakref.ref(self), self._generations, self._generations["list"], key, title, appid))
+        _submit(_list_job(weakref.ref(self), self._generations, self._generations["list"], key, title, appid, force))
+
+    @Slot()
+    def refreshLocal(self):
+        """A guide was filed (guideinbox.py): list the game's files again, without asking Steam."""
+        if self._game[0]:
+            self._list_again()
+
+    @Slot()
+    def refreshList(self):
+        """Try again: ask Steam for the list now, whatever is kept."""
+        if self._game[0]:
+            self._list = dict(self._list, steamState="loading" if self._game[2] else "")
+            self.changed.emit()
+            self._list_again(force=True)
 
     def _list_ready(self, generation, result):
         if generation != self._generations["list"]:

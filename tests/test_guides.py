@@ -172,6 +172,11 @@ class Loading(unittest.TestCase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
+        self.addCleanup(self.settle)    # runs before the patches stop: no job of this test reaches the next one
+
+    def settle(self):
+        guides._JOBS.join()
+        guides._PICTURES.join()
 
     def test_a_steam_guide_is_fetched_once_and_then_read_offline(self):
         calls = []
@@ -307,6 +312,58 @@ class Backend(Loading):
             wait_for(lambda: g.list.get("steamState") == "ok")
             self.assertTrue(g.list["steam"][0]["saved"])
         self.assertEqual(sum("/guides/" in p for p in pages), 1)   # the second visit used the kept list
+
+    def test_an_empty_steam_answer_is_asked_again_never_kept_and_can_be_retried(self):
+        # Steam sometimes sends the guide page of a game without any guide in it (DREDGE on the Thor, 1 Jan 2027)
+        empty = LIST_PAGE.replace("SharedFileBindMouseHover", "Nothing")
+        answers = [empty, empty, empty, empty, LIST_PAGE]
+        calls = []
+
+        def fetch(url, limit=guides.PAGE_LIMIT, timeout=15):
+            calls.append(url)
+            return answers.pop(0).encode(), "text/html"
+
+        with (mock.patch.object(guides, "fetch", side_effect=fetch), mock.patch.object(guides.time, "sleep"),
+              runtime_object(guides.Guides()) as g):
+            g.show("steam/1562430", "DREDGE")
+            wait_for(lambda: g.list.get("steamState") == "empty")
+            self.assertEqual(len(calls), 2)                  # asked once more after a pause
+            self.assertFalse(os.path.exists(os.path.join(guides.CACHE, "list-1562430.json")))
+            g.show("steam/1562430", "DREDGE")               # nothing kept: the page asks again when it comes back
+            wait_for(lambda: len(calls) == 4 and g.list.get("steamState") == "empty")
+            g.refreshList()                                 # Try again
+            self.assertEqual(g.list["steamState"], "loading")
+            wait_for(lambda: g.list.get("steamState") == "ok")
+            self.assertEqual(len(g.list["steam"]), 2)
+
+    def test_a_kept_empty_list_is_not_trusted(self):
+        touch(os.path.join(guides.CACHE, "list-10.json"), json.dumps(dict(t=9e12, guides=[])))
+        with (mock.patch.object(guides, "fetch", return_value=(LIST_PAGE.encode(), "text/html")),
+              runtime_object(guides.Guides()) as g):
+            g.show("steam/10", "Game")
+            wait_for(lambda: g.list.get("steamState") == "ok" and len(g.list["steam"]) == 2)
+
+    def test_the_list_does_not_wait_for_pictures(self):
+        release = threading.Event()
+        data = png(self.dir.name + "/p.png")
+        page = GUIDE_PAGE.encode()
+
+        def fetch(url, limit=guides.PAGE_LIMIT, timeout=15):
+            if "images.steamusercontent.com" in url:
+                release.wait(5)                              # a very slow picture server
+                return data, "image/png"
+            return (LIST_PAGE.encode() if "/guides/" in url else page), "text/html"
+
+        with mock.patch.object(guides, "fetch", side_effect=fetch), runtime_object(guides.Guides()) as g:
+            try:
+                g.show("steam/10", "Game")
+                g.open("steam:111")
+                wait_for(lambda: g.doc.get("state") == "ok")
+                g.refreshList()
+                wait_for(lambda: g.list.get("steamState") == "ok" and len(g.list["steam"]) == 2)
+            finally:
+                release.set()
+                self.settle()
 
     def test_a_guide_that_cannot_be_fetched_says_so(self):
         with mock.patch.object(guides, "fetch", side_effect=OSError("offline")), runtime_object(guides.Guides()) as g:

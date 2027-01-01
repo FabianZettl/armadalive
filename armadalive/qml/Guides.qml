@@ -46,9 +46,23 @@ Item {
                 wrapMode: Text.WordWrap
                 color: Theme.muted
                 font.pixelSize: 14
-                text: page.list.steamState === "loading" ? Tr.t("Loading…")
+                text: page.list.steamState === "loading" ? (listSlow.slow ? Tr.t("Steam is slow to answer.") : Tr.t("Loading…"))
                       : page.list.steamState === "offline" ? Tr.t("Steam cannot be reached. Guides you have read before stay readable.")
-                      : page.list.steamState === "none" ? Tr.t("Steam has no guides for this game in your language.") : ""
+                      : page.list.steamState === "empty" ? Tr.t("Steam sent no guides for this game. It sometimes does that; try again.") : ""
+                // one shot while the list loads (no timer runs otherwise): after 20 s the page offers to try again
+                Timer {
+                    id: listSlow
+                    property bool slow: false
+                    interval: 20000
+                    running: page.presented && page.list.steamState === "loading"
+                    onRunningChanged: if (running) slow = false
+                    onTriggered: slow = true
+                }
+            }
+            PillButton {
+                visible: page.list.steamState === "offline" || page.list.steamState === "empty" || (page.list.steamState === "loading" && listSlow.slow)
+                label: Tr.t("Try again")
+                onClicked: guides.refreshList()
             }
             Repeater { model: page.list.steam || []; delegate: guideRow }
 
@@ -274,10 +288,19 @@ Item {
 
                 Empty {
                     visible: page.doc.state !== "ok"
-                    text: page.doc.state === "error" ? Tr.t("This guide could not be loaded. It needs an internet connection the first time.") : Tr.t("Loading…")
+                    text: page.doc.state === "error" ? Tr.t("This guide could not be loaded. It needs an internet connection the first time.")
+                          : docSlow.slow ? Tr.t("Steam is slow to answer.") : Tr.t("Loading…")
+                }
+                Timer {
+                    id: docSlow
+                    property bool slow: false
+                    interval: 20000
+                    running: page.presented && page.doc.state === "loading"
+                    onRunningChanged: if (running) slow = false
+                    onTriggered: slow = true
                 }
                 PillButton {
-                    visible: page.doc.state === "error"
+                    visible: page.doc.state === "error" || (page.doc.state === "loading" && docSlow.slow)
                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.verticalCenter; topMargin: 60 }
                     label: Tr.t("Try again")
                     onClicked: guides.reload()

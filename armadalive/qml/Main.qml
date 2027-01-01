@@ -549,6 +549,9 @@ Window {
         Timer { id: hideToast; interval: 4000; onTriggered: toast.opacity = 0 }
     }
 
+    // a guide sent to the Thor was filed under a game (guideinbox.py)
+    GuideArrived {}
+
     // Ludo is syncing saves before a game starts: stays up until the game is running
     Connections {
         target: ludo
