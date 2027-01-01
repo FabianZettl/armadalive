@@ -26,7 +26,8 @@ Window {
         { id: "rules", label: Tr.t("Rules"), icon: "star", file: "Rules.qml", has: true, under: "system" },
         { id: "tasks", label: Tr.t("Tasks"), icon: "apps", file: "Tasks.qml", has: true, under: "system" },
         { id: "stats", label: Tr.t("Playtime"), icon: "graph", file: "Stats.qml", has: true, under: "system" },
-        { id: "info", label: Tr.t("Info"), icon: "info", file: "GameInfo.qml", has: now.kind === "game", under: "now" }
+        { id: "info", label: Tr.t("Info"), icon: "info", file: "GameInfo.qml", has: now.kind === "game", under: "now" },
+        { id: "guide", label: Tr.t("Guides"), icon: "book", file: "Guides.qml", has: now.kind === "game", under: "now" }
     ]
     readonly property var pages: all.filter(p => p.has && !p.under)
     property string page: "now"
@@ -72,9 +73,10 @@ Window {
     readonly property bool dimEnabled: ui.state.dim !== false     // Settings > Dim after 10 s
     function wake() { dimmed = false; if (dimEnabled) idle.restart() }
     onDimEnabledChanged: { if (dimEnabled) idle.restart(); else { idle.stop(); dimmed = false } }
+    // while a guide is read the screen waits a minute: reading a long paragraph is not being away
     Timer {
         id: idle
-        interval: 10000
+        interval: win.current.id === "guide" ? 60000 : 10000
         onTriggered: { if (!win.dimEnabled) return; if (Auth.ask === "" && !Gesture.locked && !touch.active) win.dimmed = true; else idle.restart() }   // not while the password prompt is open
     }
     // sees every touch, takes none; a finger that stays down and moves (a slider, a scroll, the trackpad) is not idle either
@@ -340,13 +342,13 @@ Window {
             onLoaded: if ("presentationActive" in item)
                 item.presentationActive = Qt.binding(() => win.presentationActive)
         }
-        // swipe sideways between pages; the PDF view keeps its own panning
+        // swipe sideways between pages; the PDF view and the guides keep their own panning
         DragHandler {
             target: null
             yAxis.enabled: false
             // not over the app grid (Apps page, or the Game page while idle): a sideways drag there scrolls the grid, and this handler
             // would take it over (a lock set on touch-down came too late); the bar still switches pages. Nor on the keyboard, where thumbs slide
-            enabled: win.current.id !== "manual" && win.current.id !== "keyboard" && !Gesture.locked && win.current.id !== "apps" && !(win.home && win.now.kind === "idle")
+            enabled: win.current.id !== "manual" && win.current.id !== "guide" && win.current.id !== "keyboard" && !Gesture.locked && win.current.id !== "apps" && !(win.home && win.now.kind === "idle")
             onActiveChanged: {
                 if (active || Gesture.locked) return
                 const dx = centroid.position.x - centroid.pressPosition.x
@@ -546,6 +548,9 @@ Window {
         }
         Timer { id: hideToast; interval: 4000; onTriggered: toast.opacity = 0 }
     }
+
+    // a guide sent to the Thor was filed under a game (guideinbox.py)
+    GuideArrived {}
 
     // Ludo is syncing saves before a game starts: stays up until the game is running
     Connections {

@@ -1,5 +1,5 @@
 """Shared set-up: Qt without a display, and a small fake ES-DE folder so the tests do not depend on anybody's collection."""
-import os, sys, tempfile, time
+import gc, os, sys, tempfile, time
 from contextlib import contextmanager
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -10,6 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal  # noqa: E402
 
 app = QCoreApplication.instance() or QCoreApplication(sys.argv)
+# Python's cycle collector runs in whichever thread happens to allocate. A Qt object in a reference cycle (a test's lambdas) could then
+# be destroyed on a worker thread, which Qt does not allow (its timers must stop on their own thread). Collect on this thread only.
+gc.disable()
 
 
 def delete_qobject(obj):
@@ -46,6 +49,7 @@ def wait_for(predicate):
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
         app.processEvents()
+        gc.collect(0)
         if predicate():
             return
         time.sleep(0.005)
@@ -59,6 +63,7 @@ def dispose_qt(obj):
     if not QThreadPool.globalInstance().waitForDone(5000):
         raise AssertionError("Runtime workers did not finish before fixture teardown")
     delete_qobject(obj)
+    gc.collect()
 
 
 @contextmanager

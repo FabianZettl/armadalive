@@ -97,6 +97,86 @@ app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_guides_page_lists_reads_and_keeps_the_place(self):
+        probe = r'''
+import sys
+from PySide6.QtCore import QEvent, QObject, Property, QUrl, Signal, Slot
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlEngine, QQmlComponent
+from PySide6.QtQuick import QQuickWindow
+from armadalive.guides import Blocks
+
+class Selection(QObject):
+    changed = Signal()
+    @Property("QVariant", notify=changed)
+    def state(self):
+        return dict(kind="game", key="steam/10", title="Game", system="steam", path="")
+
+class Fake(QObject):
+    changed = Signal()
+    docChanged = Signal()
+    fontChanged = Signal()
+    def __init__(self):
+        super().__init__()
+        self.shown, self.places, self.model = [], [], Blocks(self)
+        self._doc = dict(id="", state="")
+        self._list = dict(local=[dict(id="file:/g/a.md", title="Notes", kind="md")], steam=[], steamState="", folder="/g", folderExists=True)
+    @Property("QVariant", notify=changed)
+    def list(self): return self._list
+    @Property("QVariant", notify=docChanged)
+    def doc(self): return self._doc
+    @Property(QObject, constant=True)
+    def blocks(self): return self.model
+    @Property(int, notify=fontChanged)
+    def fontSize(self): return 16
+    @Slot(str, str)
+    def show(self, key, title): self.shown.append((key, title))
+    @Slot(str)
+    def open(self, gid):
+        self.model.reset([dict(kind="h", level=1, text="Part %d" % i) if i % 2 == 0 else dict(kind="text", text="words " * 200) for i in range(40)])
+        self._doc = dict(id=gid, state="ok", title="Notes", kind="md", toc=[], count=40, index=20, offset=5, page=0)
+        self.docChanged.emit()
+    @Slot(str, int, int, int)
+    def keepPlace(self, gid, index, offset, page): self.places.append((gid, index, offset))
+    @Slot()
+    def flush(self): pass
+
+class Shell(QObject):
+    @Slot(bool)
+    def textFocus(self, on): pass
+
+app = QGuiApplication([])
+engine = QQmlEngine()
+fake, shell, selection = Fake(), Shell(), Selection()
+for name, obj in dict(nowPlaying=selection, guides=fake, guidePages=fake, shell=shell).items():
+    engine.rootContext().setContextProperty(name, obj)
+component = QQmlComponent(engine, QUrl.fromLocalFile(sys.argv[1]))
+assert component.isReady(), [e.toString() for e in component.errors()]
+page = component.createWithInitialProperties({"presentationActive": False, "width": 600, "height": 500})
+window = QQuickWindow()
+window.resize(600, 500)
+page.setParentItem(window.contentItem())
+window.show()
+app.processEvents()
+assert fake.shown == [], fake.shown
+page.setProperty("presentationActive", True)
+assert fake.shown == [("steam/10", "Game")], fake.shown
+assert page.property("reading") is False
+fake.open("file:/g/a.md")
+for _ in range(20):
+    app.processEvents()
+assert page.property("reading") is True
+page.setProperty("presentationActive", False)          # leaving the page keeps the place: the restored one, block 20
+assert fake.places and fake.places[-1][:2] == ("file:/g/a.md", 20), fake.places
+page.deleteLater()
+app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+'''
+        result = subprocess.run([sys.executable, "-c", probe, os.path.join(QML, "Guides.qml")],
+                                env=dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONPATH=os.path.dirname(QML.rstrip("/").rsplit("/", 1)[0])),
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotRegex(result.stderr, r"(Type|Reference)Error|Binding loop", result.stderr)
+
     def test_every_file_compiles(self):
         gui = QGuiApplication.instance() or QGuiApplication([])
         engine = QQmlApplicationEngine()
@@ -105,8 +185,8 @@ app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             c = QQmlComponent(engine, QUrl.fromLocalFile(f))
             if c.status() != QQmlComponent.Status.Ready:
                 errors = [e.toString().split("qml/")[-1] for e in c.errors()]
-                # Qt's PDF module is optional (a pip-installed PySide6 has none): Manual.qml falls back to ManualImages.qml
-                if os.path.basename(f) == "ManualPdf.qml" and all("Pdf" in e for e in errors):
+                # Qt's PDF module is optional (a pip-installed PySide6 has none): Manual.qml and Guides.qml fall back to ManualImages.qml
+                if os.path.basename(f) in ("ManualPdf.qml", "GuidePdf.qml") and all("Pdf" in e for e in errors):
                     continue
                 bad[os.path.basename(f)] = errors
         self.assertEqual(bad, {})
