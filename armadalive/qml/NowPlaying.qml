@@ -17,7 +17,10 @@ Item {
     readonly property bool playing: s.playing === true
     onPlayingChanged: playing ? hold.restart() : hold.stop()
     Timer { id: hold; interval: 15000 }
-    readonly property bool moving: !idle && animate && presentationActive && visible && !hold.running
+    // a dimmed screen has nobody looking at it: every frame of the motion is still drawn and composited twice (KWin, then the
+    // bottom gamescope), next to the game on the same GPU. The next touch wakes the screen and the motion goes on
+    readonly property bool dimmed: !!Window.window && Window.window.dimmed === true
+    readonly property bool moving: !idle && animate && presentationActive && visible && !hold.running && !dimmed
 
     // slow 0..1..0 swell that drives the idle motion of the logo
     property real breathe: 0
