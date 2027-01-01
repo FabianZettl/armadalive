@@ -110,6 +110,27 @@ class Sessions(unittest.TestCase):
         self.addCleanup(self.close_history, again)
         self.assertEqual(again.info("snes/Chrono Trigger")["total"], 45)
 
+    def test_a_sleep_in_the_middle_of_a_game_is_not_play_time(self):
+        # A sleep freezes this process with the game, but CLOCK_MONOTONIC goes on where the sleep is not a real suspend
+        # (the system's freeze of user.slice, Armada's fake suspend): only the checkpoints tell.
+        clock = [1000.0]
+        with mock.patch.object(history.time, "monotonic", side_effect=lambda: clock[0]):
+            self.h._tick()
+            self.now.play()
+            clock[0] += 30
+            self.h._tick()                               # a checkpoint 30 s in
+            clock[0] += 8 * 3600 + 20                    # 20 s more of play, then eight hours asleep
+            self.assertEqual(self.h.total_for("snes/Chrono Trigger"), 30)  # play after the last checkpoint is not known
+            self.h._tick()                               # the first checkpoint after waking
+            self.assertEqual(self.h.total_for("snes/Chrono Trigger"), 30)
+            clock[0] += 30
+            self.h._tick()
+            clock[0] += 15
+            self.now.stop()
+        rec = self.h.games["snes/Chrono Trigger"]
+        self.assertEqual((rec["total"], rec["plays"]), (75, 1))
+        self.assertEqual(self.h._sessions[-1][2], 75)
+
     def test_startup_loads_previous_history_when_primary_is_malformed(self):
         old = dict(imported=True, games={"steam/42": dict(total=120, plays=1)}, sessions=[])
         write_fixture(self.path + ".bak", json.dumps(old))
