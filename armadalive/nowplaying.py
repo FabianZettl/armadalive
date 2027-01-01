@@ -302,17 +302,24 @@ def _rom_path(path, root, custom=()):
     return "", ""
 
 
-def running_game():
+def processes():
+    """[(pid, arguments as bytes)] of every process: one walk of /proc answers all the questions below (while a game runs,
+    reading some hundred command lines is most of what this poll costs)."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                found.append((pid, open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")))
+            except OSError:
+                continue
+    return found
+
+
+def running_game(procs=None):
     """The ES-DE style event of an emulator that is running right now, found by the ROM it was started with."""
     rom_dir, definitions = _rom_configuration()
     custom, best = _custom_folders(rom_dir, definitions), None
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit():
-            continue
-        try:
-            args = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
-        except OSError:
-            continue
+    for pid, args in processes() if procs is None else procs:
         if not os.path.basename(args[0].decode(errors="replace")).lower().startswith(EMULATORS):
             continue
         for arg in args[1:]:
@@ -326,17 +333,15 @@ def running_game():
     folder = _system_folder(system, rom_dir, definitions.get(system))
     return dict(event="game-start", system=system, path=os.path.join(folder, game), name=os.path.splitext(os.path.basename(game))[0], pid=best[0])
 
-def steam_running():
+def steam_running(procs=None):
     """True while Steam runs some game of its own (`reaper SteamLaunch AppId=...`): a Steam game or a shortcut, but not ES-DE
     itself, whose emulators are found by their ROM."""
-    for pid in os.listdir("/proc"):
-        if pid.isdigit():
-            try:
-                args = open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="replace").split("\0")
-            except OSError:
-                continue
-            if "SteamLaunch" in args and any(a.startswith("AppId=") for a in args) and "es-de" not in " ".join(args).lower():
-                return True
+    for _, raw in processes() if procs is None else procs:
+        if b"SteamLaunch" not in raw:
+            continue
+        args = [arg.decode(errors="replace") for arg in raw]
+        if any(a.startswith("AppId=") for a in args) and "es-de" not in " ".join(args).lower():
+            return True
     return False
 
 
@@ -354,15 +359,16 @@ def describe_shortcut(appid):
     return None
 
 
-def esde_running():
-    for pid in os.listdir("/proc"):
-        if pid.isdigit():
-            try:
-                if os.path.basename(open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")[0].decode(errors="replace")).lower().startswith("es-de"):
-                    return True
-            except OSError:
-                pass
+def esde_running(procs=None):
+    for _, args in processes() if procs is None else procs:
+        if os.path.basename(args[0].decode(errors="replace")).lower().startswith("es-de"):
+            return True
     return False
+
+
+def _running():
+    procs = processes()
+    return running_game(procs), esde_running(procs), steam_running(procs)
 
 
 def _steam_selection(appid, name, playing=False):
@@ -747,7 +753,7 @@ class NowPlaying(QObject):
         timer = QTimer(self)
         timer.timeout.connect(self._poll)
         timer.start(400)
-        self._procs = Poller(self, lambda: (running_game(), esde_running(), steam_running()), self._scan, 2000)   # /proc walk: a worker thread
+        self._procs = Poller(self, _running, self._scan, 2000)   # /proc walk: a worker thread
         self._poll()
 
     @Property("QVariant", notify=changed)

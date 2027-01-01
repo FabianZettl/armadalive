@@ -374,6 +374,16 @@ class Precedence(unittest.TestCase):
 
 class RunningGame(unittest.TestCase):
 
+    def test_one_walk_of_proc_answers_every_question(self):
+        procs = [("7", [b"/usr/bin/es-de", b""]),
+                 ("9", [b"reaper", b"SteamLaunch", b"AppId=1562430", b"--", b"/games/DREDGE.exe", b""])]
+        with mock.patch.object(n, "processes", return_value=procs) as walk:
+            self.assertEqual(n._running(), (None, True, True))
+        walk.assert_called_once_with()
+        self.assertFalse(n.steam_running([("9", [b"reaper", b"SteamLaunch", b"AppId=1", b"--", b"/apps/ES-DE.AppImage", b""])]))
+        self.assertFalse(n.esde_running(procs[1:]))
+
+
     def test_a_nested_rom_keeps_every_path_component(self):
         rom = f"{ROMS}/gbc/Region/Nested/My Game.gbc"
         a, b, c = self.cmdline(rom)
