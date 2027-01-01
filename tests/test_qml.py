@@ -221,7 +221,7 @@ app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             for name, backend in backends.items():
                 engine.rootContext().setContextProperty(name, backend)
             window = QQmlComponent(engine)
-            window.setData(b"import QtQuick\nWindow { width: 620; height: 540; visible: true }", QUrl())
+            window.setData(b"import QtQuick\nWindow { width: 620; height: 540; visible: true; property bool dimmed: false }", QUrl())
             root = window.create()
             component = QQmlComponent(engine, QUrl.fromLocalFile(sys.argv[1]))
             page = component.create()
@@ -248,6 +248,16 @@ app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             backends["nowPlaying"].value["playing"] = False
             backends["nowPlaying"].changed.emit()
             assert page.property("moving")
+
+            # nobody looks at a dimmed screen: the motion stops there and goes on when it wakes
+            assert root.setProperty("dimmed", True)
+            still = page.property("breathe")
+            QTest.qWait(200)
+            assert not page.property("moving") and page.property("breathe") == still, page.property("breathe")
+            assert root.setProperty("dimmed", False)
+            assert page.property("moving")
+            QTest.qWait(200)
+            assert page.property("breathe") != still, page.property("breathe")
 
             with tempfile.TemporaryDirectory() as directory:
                 path = directory + "/logo.png"
