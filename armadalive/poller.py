@@ -69,11 +69,26 @@ class Poller(QObject):
             return
         self._active = active
         interval = self._ms if active else self._idle_ms
-        if interval > 0:
+        if getattr(self, "_held", False):
+            pass
+        elif interval > 0:
             self._timer.start(interval)
         else:
             self._timer.stop()
         if active:
+            self.refresh()
+
+    def hold(self, held):
+        """Stop the timer while something else tells the same (see xspy.py); refresh() still reads. Let go: a fresh read."""
+        if held == getattr(self, "_held", False):
+            return
+        self._held = held
+        interval = self._ms if self._active else self._idle_ms
+        if held or not interval or interval <= 0:
+            self._timer.stop()
+        else:
+            self._timer.start(interval)
+        if not held:
             self.refresh()
 
     @staticmethod
