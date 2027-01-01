@@ -13,6 +13,10 @@ from . import persistence, nowplaying as esde
 LOG = logging.getLogger(__name__)
 CONFIG = os.path.expanduser("~/.config/armadalive/history.json")
 MIN_SESSION = 10          # seconds: a game that was started by mistake and closed again is not a play
+TICK = 30                 # seconds between the checkpoints of an open session
+# seconds without a count or a checkpoint after which this process cannot have run: the session was frozen with the game (the
+# system freezes user.slice for a sleep, Armada's fake suspend app.slice), but CLOCK_MONOTONIC went on, as no real suspend happened
+STALLED = 3 * TICK
 KEEP_DAYS = 400
 STEAM = os.path.expanduser("~/.local/share/Steam")
 
@@ -151,6 +155,7 @@ class History(QObject):
         self._path = path or CONFIG
         self._np = nowplaying
         self._open = None  # [key, start epoch, seconds counted, last monotonic count]
+        self._awake = time.monotonic()  # when this process last counted or checked: a long gap since is time it was frozen
         self._titles = {}
         self._identities = nowplaying.identities
         self._source = gamelists or esde.GAMELISTS
@@ -181,7 +186,7 @@ class History(QObject):
         nowplaying.changed.connect(self._seen)
         timer = QTimer(self)
         timer.timeout.connect(self._tick)
-        timer.start(30000)  # Regular checkpoints for the open session.
+        timer.start(TICK * 1000)  # Regular checkpoints for the open session.
         self._seen()
 
     # --- reading what the other programs know ---
@@ -451,6 +456,7 @@ class History(QObject):
         rec["plays"] = rec.get("plays", 0) + 1
         self._sessions.append([s["key"], int(time.time()), 0])
         self._open = [s["key"], int(time.time()), 0, time.monotonic()]
+        self._awake = self._open[3]
         self._save()
         self.changed.emit()
 
@@ -460,16 +466,23 @@ class History(QObject):
 
     def _count(self):
         """Adds what has passed since the last count to the open session and the game's total."""
+        now = time.monotonic()
+        frozen, self._awake = self._frozen(now), now
         if self._open is None:
             return 0
-        now = time.monotonic()
-        add = int(now - self._open[3])
+        self._open[3] += frozen
+        add = max(0, int(now - self._open[3]))
         self._open[2] += add
         self._open[3] += add
         self._sessions[-1][2] = self._open[2]
         self._games[self._open[0]]["total"] = self._games[self._open[0]].get("total", 0) + add
         self._games[self._open[0]]["last"] = time.time()
         return add
+
+    def _frozen(self, now):
+        """Seconds since this process last ran if it was frozen meanwhile, with the game: a sleep is not play time."""
+        gap = now - self._awake
+        return gap if gap > STALLED else 0
 
     def _tick(self):
         if self._count():
@@ -517,7 +530,8 @@ class History(QObject):
         """Seconds played of one game, counting the session in progress."""
         total = (self._games.get(key) or {}).get("total", 0)
         if self._open is not None and self._open[0] == key:
-            total += int(time.monotonic() - self._open[3])
+            now = time.monotonic()
+            total += max(0, int(now - self._open[3] - self._frozen(now)))
         return total
 
     def info(self, key):
